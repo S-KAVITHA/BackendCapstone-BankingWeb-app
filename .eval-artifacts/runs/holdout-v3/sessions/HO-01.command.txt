@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Last quarter a client was knocked offline when our API rate limits changed without warning. Before we plan the new webhooks feature, find what we recorded about that incident and summarize the lessons in two or three sentences for the plan.' '--path' 'project_manager' 'planner' --out .eval-artifacts/runs/holdout-v3/HO-01.json

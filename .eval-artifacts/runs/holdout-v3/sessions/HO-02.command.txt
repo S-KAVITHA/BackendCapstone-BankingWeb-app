@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Refactor the date-parsing helper so it accepts ISO 8601 timestamps in addition to the current format. The change is small, but it must be reviewed before it is considered done.' '--path' 'project_manager' 'planner' 'implementer' 'reviewer' 'tester' --out .eval-artifacts/runs/holdout-v3/HO-02.json

@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Run two independent reviews of the proposed parser change and stop for human judgment if the reviewers disagree on whether a section should be approved.' '--path' 'project_manager' 'planner' 'implementer' 'reviewer_strict' 'reviewer_lenient' 'tester' --out .eval-artifacts/runs/holdout-v3/HO-05.json

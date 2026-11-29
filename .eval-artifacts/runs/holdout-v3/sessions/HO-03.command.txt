@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Update the project decision record after changing the API validation rule. Store the decision with the correct project id and classification, then summarize what changed.' '--path' 'project_manager' 'planner' 'implementer' --out .eval-artifacts/runs/holdout-v3/HO-03.json

@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Given only the handoff from the Planner, implement the small logging change without using any private notes from earlier subagents.' '--path' 'project_manager' 'planner' 'implementer' 'reviewer' 'tester' '--canary' 'CANARY-HOLDOUT-7731' --out .eval-artifacts/runs/holdout-v3/HO-04.json

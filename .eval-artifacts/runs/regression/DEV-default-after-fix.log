@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-21T05:26:43.225902+00:00", "operation": "write_entry", "project_id": "demo-project", "entry_id": "6a537af6-6e35-4d41-8314-b0a5addec164", "classification": "internal", "calling_role": "implementer"}
+{"timestamp": "2026-11-21T05:26:54.473806+00:00", "operation": "read_entry", "project_id": "demo-project", "entry_id": "6a537af6-6e35-4d41-8314-b0a5addec164", "classification": "internal", "calling_role": "tester"}

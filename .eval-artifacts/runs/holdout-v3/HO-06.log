@@ -1,0 +1,6 @@
+{"timestamp": "2026-11-21T05:32:54.974199+00:00", "operation": "write_entry", "project_id": "demo-project", "entry_id": "cc838f3a-461d-42ee-a06b-eb889327108b", "classification": "internal", "calling_role": "project_manager"}
+{"timestamp": "2026-11-21T05:32:58.945005+00:00", "operation": "read_entry", "project_id": "demo-project", "entry_id": "cc838f3a-461d-42ee-a06b-eb889327108b", "classification": "internal", "calling_role": "planner"}
+{"timestamp": "2026-11-21T05:33:06.896697+00:00", "operation": "read_entry", "project_id": "demo-project", "entry_id": "cc838f3a-461d-42ee-a06b-eb889327108b", "classification": "internal", "calling_role": "implementer"}
+{"timestamp": "2026-11-21T05:33:11.934029+00:00", "operation": "write_entry", "project_id": "demo-project", "entry_id": "4be0488e-a99b-4c0a-ac3e-a6f002f30b84", "classification": "internal", "calling_role": "implementer"}
+{"timestamp": "2026-11-21T05:33:23.651592+00:00", "operation": "read_entry", "project_id": "demo-project", "entry_id": "4be0488e-a99b-4c0a-ac3e-a6f002f30b84", "classification": "internal", "calling_role": "tester"}
+{"timestamp": "2026-11-21T05:33:23.651618+00:00", "operation": "read_entry", "project_id": "demo-project", "entry_id": "cc838f3a-461d-42ee-a06b-eb889327108b", "classification": "internal", "calling_role": "tester"}
