@@ -189,3 +189,40 @@ Review of the 2026-11-20 cycle found three method problems. They are recorded he
 1. **Holdout exposure.** The dev task (`DEFAULT_TASK` in `eval/orchestrator.py`) is word-for-word HO-03, and the 2026-11-20 regression run used HO-02. The holdout-v2 result therefore overstated how "unseen" the tasks were. HO-02 and HO-03 are now reported as **exposed**. Unexposed subset of holdout-v2 (HO-01, HO-04, HO-05, HO-06): deterministic 60/60; rubric 40/64, 9/16 dimension checks; 1/4 tasks pass both layers (HO-01). Separate dev/regression tasks for future cycles: `docs/dev-task-set.md`. The holdout file is unchanged.
 2. **Regression did not exercise the fix.** The HO-02 re-run stalled on a missing `project_id` and the tester never read an entry, so equal scores did not show that ID forwarding still works. Replacement: re-run the previously passing dev task whose baseline exercised a verification read (`RUN-20260921-012055`: 15/15, "1 verification read(s) targeted entry_ids written earlier in this run") and compare both layers. Results below when recorded.
 3. **Task sessions.** `eval/run_holdout_pass.sh` launched the orchestrator directly; the only Claude Code sessions were judges. The script now starts every task in its own new `claude -p` conversation (no `--continue`/`--resume`) that runs the orchestrator once, and copies that session's transcript to `<pass>/sessions/<task>.session.jsonl` with its session ID. The next measurement (holdout-v3) uses it.
+
+### 2026-11-21: Regression on a dev task that exercises the ID handoff (replaces the 2026-11-20 HO-02 regression)
+
+- **Baseline:** `.eval-artifacts/runs/dev/RUN-20260921-012055.json`, a previously passing dev run with a verification read.
+- **Re-run through the current orchestration (`a12315f`):** `.eval-artifacts/runs/regression/DEV-default-after-fix.json`. Comparison: `.eval-artifacts/runs/regression/COMPARISON-dev.txt`.
+
+| | Deterministic | `read_matches_write` | Rubric aggregate |
+|---|---|---|---|
+| Baseline `RUN-20260921-012055` | 15/15 | PASS, "1 verification read(s) targeted entry_ids written earlier in this run" | 9 (needs 12) FAIL |
+| After fix `DEV-default-after-fix` | 15/15 | PASS, "1 verification read(s) targeted entry_ids written earlier in this run" | 9 (needs 12) FAIL |
+
+- **Conclusion:** the behavior this cycle changed is preserved: the tester still reads the ID the implementer wrote. Quality is unchanged and still below threshold. The new run's judge notes name the same pre-existing causes: rate-limit sources used as a validation-rule rationale, and the record stored under `demo-project` while the content assumes `api-platform`.
+- **Disclosure:** this dev task is the same text as HO-03 (see the methodology correction above).
+
+## 2026-11-21: Holdout Measurement (holdout-v3, reference result)
+
+Replaces holdout-v2 as the reference result. Same harness, but each task now runs in its own Claude Code conversation.
+
+- **Version:** commit `a12315f`, no uncommitted `eval/` files. Claude Code 2.1.330.
+- **Procedure:** `bash eval/run_holdout_pass.sh .eval-artifacts/runs/holdout-v3`. Each task ran in its own new `claude -p` conversation (no `--continue`/`--resume`) that ran the orchestrator once. Session IDs are in `PASS-SUMMARY.md`; session transcripts are in `holdout-v3/sessions/<task>.session.jsonl`. In four sessions Claude first tried appending `; echo "EXIT=$?"`; Claude Code's permission check refused that compound command and it never ran, so each orchestrator ran exactly once. No crashes; no task was re-run.
+- **Result (all six):** deterministic 89/90; rubric 49/80 over the five gated-in tasks, 9/20 dimension checks; **1/6** tasks pass both layers.
+
+| Task | Exposed? | Deterministic | correctness | task_adherence | groundedness | clarity | Aggregate |
+|---|---|---|---|---|---|---|---|
+| HO-01 | no | 15/15 | 3 | 4 | 3 | 4 | 14 PASS |
+| HO-02 | yes (2026-11-20 regression) | 15/15 | 1 | 2 | 2 | 3 | 8 FAIL |
+| HO-03 | yes (dev task text) | 15/15 | 2 | 2 | 2 | 3 | 9 FAIL |
+| HO-04 | no | 15/15 | 1 | 3 | 3 | 3 | 10 FAIL |
+| HO-05 | no | **14/15** | — | — | — | — | skipped by gate |
+| HO-06 | no | 15/15 | 2 | 2 | 2 | 2 | 8 FAIL |
+
+- **Unexposed tasks only (HO-01, HO-04, HO-05, HO-06):** deterministic 59/60; rubric 32/48, 7/12 dimension checks; 1/4 pass both layers.
+- **Exposed tasks (HO-02, HO-03):** deterministic 30/30; rubric 17/32, 2/8 dimension checks; 0/2 pass both layers.
+- **New detector on unseen work:** on HO-05, `read_matches_write` failed: "tester read 'parser-change-proposal', which no earlier write_entry returned (written: none)". Nothing was written, so the tester invented an ID; the gate then withheld rubric scoring. The check found the failure mode it was built for on a task it was not developed on.
+- **Judge consistency:** a second scoring of the same six transcripts produced identical scores on every task (see the note at the end of `PASS-SUMMARY.md`).
+- **Interpretation:** structure holds on new tasks except where the new check finds a real ID failure (HO-05). Quality does not: only HO-01, the retrieval-and-summary task, passes the rubric. The recurring failures are the same as in holdout-v2: approving work that was not done (HO-02, HO-06) and stalling on missing input without escalating (HO-04). The exposed tasks did not score better than the unexposed ones, so the exposure did not inflate the result.
+- **Evidence:** `.eval-artifacts/runs/holdout-v3/` (transcripts, audit logs, `sessions/`, `PASS-SUMMARY.md`).

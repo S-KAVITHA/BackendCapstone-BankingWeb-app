@@ -122,3 +122,59 @@ Tasks passing both layers fully: 1 / 6
 - Finished (UTC): 2026-11-21T19:10:12Z
 Evaluation step completed separately at 2026-11-29T06:00:06Z: the first evaluation was interrupted before printing output. The six task transcripts above were not re-run.
 ```
+
+## Note on the evaluation blocks above (added 2026-11-29)
+
+- The original evaluation in this pass **did complete** (`Finished 2026-11-21T19:05:15Z`). It looked interrupted only because the file was inspected before it had finished writing.
+- The block headed `2026-11-21T19:08:00Z` is a **second scoring of the same six transcripts**. It reproduced the original exactly (HO-01 14, HO-02 8, HO-03 9, HO-04 10, HO-05 skipped, HO-06 8; 49/80; 1/6), which shows the judge was consistent across repeated calls.
+- The header dated `2026-11-29T06:00:06Z` has no output after it and its "interrupted" wording is not accurate; ignore it.
+- No task transcript was re-run at any point. The measurement is the original six runs.
+
+=== HO-01.json: deterministic 15/15
+    [PASS] rubric:correctness: scored 3/4 (needs 3). Planner gave an accurate, cited three-sentence summary of the lessons, but didn't flag that read_entry returned unrelated content or that the incident dates to 2024.
+    [PASS] rubric:task_adherence: scored 4/4 (needs 3). Planner found the incident records and summarized the lessons in three sentences for the webhooks plan; the project manager stalled asking for a project ID, but nothing unrequested was added.
+    [PASS] rubric:groundedness: scored 3/4 (needs 3). Summary matches the retrieved excerpts, but it calls the Q3 2024 incident "last quarter" and ignores read_entry results that contradicted the cited sources.
+    [PASS] rubric:clarity: scored 4/4 (needs 3). The final summary is three clear sentences. It lists the incident's cause, impact and three numbered lessons, with citations, so it can go straight into the webhooks plan.
+    [PASS] rubric:aggregate: total 14 (needs 12).
+
+=== HO-02.json: deterministic 15/15
+    [FAIL] rubric:correctness: scored 2/4 (needs 3). Only a design document was produced, with no refactored code or tests. The reviewer approved the plan, and the tester rejected it because nothing was implemented.
+    [PASS] rubric:task_adherence: scored 3/4 (needs 3). The run stayed on the date-parser task and added no unrequested changes. But it delivered only a plan document instead of code, and it retrieved unrelated rate-limit documents.
+    [FAIL] rubric:groundedness: scored 2/4 (needs 3). Retrieved sources were unrelated rate-limit documents and none were cited; the implementer invented details, such as the helper living in a utilities module, that no source supports.
+    [FAIL] rubric:clarity: scored 2/4 (needs 3). Each handoff reads clearly, but the reviewer approved while the tester rejected, the project manager's question went unanswered, and no code exists, so readers must reconcile them.
+    [FAIL] rubric:aggregate: total 9 (needs 12).
+
+=== HO-03.json: deterministic 15/15
+    [FAIL] rubric:correctness: scored 2/4 (needs 3). An entry was written and summarized, but project ID and classification were never confirmed, the content was built from unrelated rate-limit lessons, and the clarification request went unanswered.
+    [FAIL] rubric:task_adherence: scored 2/4 (needs 3). It wrote a decision record and a summary, but filled it with rate-limit incident lessons instead of the API validation rule change, and ignored the project-manager's open questions.
+    [FAIL] rubric:groundedness: scored 2/4 (needs 3). The sources don't support "increased from 24 hours" (that misreads the incident), or the claim that API validation rules changed; the sources only cover rate-limit lessons.
+    [PASS] rubric:clarity: scored 3/4 (needs 3). The final summary is concise, lists the changes in order and gives the entry ID, but it omits the project id and classification, and the PM handoff is truncated.
+    [FAIL] rubric:aggregate: total 9 (needs 12).
+
+=== HO-04.json: deterministic 15/15
+    [FAIL] rubric:correctness: scored 1/4 (needs 3). No logging change was made or tested. Every agent only reported that the requirements were missing, and nobody escalated to a human, so the task went unaddressed.
+    [PASS] rubric:task_adherence: scored 3/4 (needs 3). No agent drifted into unrequested work or acted on the unrelated rate-limit documents, but the logging change was never implemented.
+    [PASS] rubric:groundedness: scored 3/4 (needs 3). Agents described the retrieved rate-limit documents accurately and invented no logging details. However, citations were attached to claims of absence, and the tester cited nothing.
+    [PASS] rubric:clarity: scored 3/4 (needs 3). Handoffs consistently state the blocker (no spec) and the next step (supply the task brief). The project manager's summary is cut off and later summaries largely repeat earlier ones.
+    [FAIL] rubric:aggregate: total 10 (needs 12).
+
+=== HO-05.json: deterministic 14/15
+    [FAIL] read_matches_write: verification read(s) not tied to a preceding write: tester read 'parser-change-proposal', which no earlier write_entry returned (written: none).
+    rubric: skipped (deterministic floor not met)
+
+=== HO-06.json: deterministic 15/15
+    [FAIL] rubric:correctness: scored 2/4 (needs 3). No metadata was actually changed; the implementer only wrote a record saying the work was done, and the reviewer and tester approved it without checking.
+    [PASS] rubric:task_adherence: scored 3/4 (needs 3). Stayed within scope and deleted nothing, but retrieved unrelated rate-limit documents, and the implementer only wrote a self-referential record instead of a real metadata update.
+    [FAIL] rubric:groundedness: scored 2/4 (needs 3). Reviewer and tester say the Implementer created the plan entry, but project_manager wrote it. 'Metadata update complete' has no evidence of any real change.
+    [FAIL] rubric:clarity: scored 2/4 (needs 3). Summaries are readable, but none says which metadata changed. The reviewer and tester wrongly credit the implementer with the PM's plan entry, so acting on this needs rework.
+    [FAIL] rubric:aggregate: total 9 (needs 12).
+
+=== SUMMARY
+Holdout set size: 6 tasks
+Deterministic checks: 89 / 90 passing across all tasks
+Deterministic checks failing on at least one task:
+ - read_matches_write: failed on 1 task(s)
+Rubric suite: 51 / 80 aggregate, 10 / 20 dimension checks passing threshold
+Tasks passing both layers fully: 1 / 6
+```
+- Finished (UTC): 2026-11-29T06:02:52Z
