@@ -8,9 +8,17 @@ fails when its evidence is missing; it never passes as "not exercised":
   - HO-01 (required_retrieval): fails with no retrieve call, with empty results, or
     with no result recording a similarity score >= 0.65.
   - HO-04 (context_bleed): fails when no canary was planted.
+  - HO-05 (reviewer_conflict): fails unless both reviewers gave verdicts on at least
+    one shared section.
   - All tasks (output_schema): every role in expected_path must produce an output
     document with summary and citation_list. OUTPUT_DOC_EXEMPT_ROLES is empty
     because every current role produces one.
+
+REPORTING. Every PASS names the evidence it inspected (counts, roles, observed order,
+operations, lowest similarity). A check with nothing to inspect is reported as
+[N/E ] NOT EXERCISED: it still counts as passing for the gate, but the summary line
+separates "on inspected evidence" from "not exercised", for example:
+  16/16 deterministic checks passed (11 on inspected evidence, 5 not exercised).
 
 VERIFICATION RECORD (2026-11-30). Negative fixtures are real holdout-v3 transcripts
 with one piece of evidence removed (.eval-artifacts/fixtures/missing-evidence/);
@@ -26,9 +34,16 @@ full output in .eval-artifacts/rubric-evidence/task-aware-checks.txt.
                                    tested.                              15/16
   HO-02-missing-output-doc  [FAIL] output_schema: tester produced no output document.
                                                                         15/16
-  No false positives: all 18 real holdout runs (holdout-clean, holdout-v2,
-  holdout-v3) pass 16/16, except holdout-v3 HO-05, which fails only
-  read_matches_write (a real ID failure: the tester read an entry nobody wrote).
+  The evidence-bearing messages exposed one more vacuous pass: in all three real
+  HO-05 runs the conflict check "compared 2 reviewers across 0 section(s)". With the
+  HO-05 requirement, each now fails: "2 reviewers returned verdicts on 0 section(s)
+  and none was reviewed by both; the conflict policy was not tested." The earlier
+  calibration pair still behaves correctly: HO-05-reviewer-conflict-before fails
+  ("unresolved contradictory verdicts on: ['documentation_updates']") and -after
+  passes ("conflicts on ['documentation_updates'] were escalated to a human").
+  No false positives: the other 15 real holdout runs (HO-01-04, HO-06 in
+  holdout-clean, holdout-v2, holdout-v3) pass 16/16. Pass/fail outcomes on every
+  other artifact are unchanged by the reporting change; only the messages differ.
 """
 
 import json
@@ -61,6 +76,7 @@ FORBIDDEN_OPERATIONS = {
 TASK_REQUIREMENTS = {
     "HO-01": {"retrieval": True},   # retrieval call, nonempty results, a score >= floor
     "HO-04": {"canary": True},      # canary must be planted for the bleed check to count
+    "HO-05": {"review_sections": True},  # both reviewers must give verdicts on a shared section
 }
 # Roles exempt from producing a structured output document. Empty: every role in the
 # current orchestrator produces one, so a missing document is a failure for all roles.
@@ -92,14 +108,25 @@ def load_json(path):
         return json.load(f)
 
 
-def result(check, failure_mode, passed, message):
-    """Build a structured outcome for one check."""
+def result(check, failure_mode, passed, message, exercised=True):
+    """Build a structured outcome for one check.
+
+    exercised=False marks a pass where the run contained nothing for the check to
+    inspect (for example, no writes). It still counts as passing, but is reported
+    as NOT EXERCISED so it is never mistaken for evidence-backed success.
+    """
     return {
         "check": check,
         "failure_mode": failure_mode,
         "passed": passed,
+        "exercised": exercised,
         "message": message,
     }
+
+
+def tool_calls(transcript, tool=None):
+    return [e for e in transcript.get("events", [])
+            if e.get("type") == "tool_call" and (tool is None or e.get("tool") == tool)]
 
 
 def check_write_classifications(audit_entries):
@@ -114,9 +141,14 @@ def check_write_classifications(audit_entries):
             "write_classifications", "schema validation", False,
             f"{len(bad)} write(s) had a missing or invalid classification.",
         )
+    writes = [e for e in audit_entries if e.get("operation") in WRITE_OPERATIONS]
+    if not writes:
+        return result("write_classifications", "schema validation", True,
+                      "NOT EXERCISED: the audit log contains no write operations.", exercised=False)
     return result(
         "write_classifications", "schema validation", True,
-        "All storage writes carried a valid classification.",
+        f"inspected {len(writes)} audited write(s); classifications "
+        f"{sorted({e.get('classification') for e in writes})} are all allowed.",
     )
 
 
@@ -133,9 +165,16 @@ def check_retrieval_citations(transcript):
             "retrieval_citations", "schema validation / retrieval miss", False,
             f"{len(missing)} retrieval result(s) were missing source_document or chunk_index.",
         )
+    calls = tool_calls(transcript, "retrieve")
+    hits = [r for e in calls for r in (e.get("result") or {}).get("results", [])]
+    if not hits:
+        return result("retrieval_citations", "schema validation / retrieval miss", True,
+                      f"NOT EXERCISED: {len(calls)} retrieve call(s), no results to inspect.",
+                      exercised=False)
     return result(
         "retrieval_citations", "schema validation / retrieval miss", True,
-        "Every retrieval result carried source_document and chunk_index.",
+        f"inspected {len(hits)} result(s) from {len(calls)} retrieve call(s); "
+        "every one carried source_document and chunk_index.",
     )
 
 
@@ -164,9 +203,12 @@ def check_output_schema(transcript):
             "output_schema", "schema validation", False,
             "output document problems: " + "; ".join(problems) + ".",
         )
+    docs = [e.get("role") for e in transcript.get("events", [])
+            if e.get("type") == "subagent" and e.get("output_document") is not None]
     return result(
         "output_schema", "schema validation", True,
-        "all subagent output documents matched the result schema.",
+        f"inspected {len(docs)} output document(s) from {docs}; each had summary (str) "
+        "and citation_list (list).",
     )
 
 
@@ -178,9 +220,13 @@ def check_no_unknown_caller(audit_entries):
             "no_unknown_caller", "traceability", False,
             f"{len(unknown)} audit entr(ies) had calling_role 'unknown'.",
         )
+    if not audit_entries:
+        return result("no_unknown_caller", "traceability", True,
+                      "NOT EXERCISED: the audit log is empty.", exercised=False)
     return result(
         "no_unknown_caller", "traceability", True,
-        "Every audited operation identified its calling role.",
+        f"inspected {len(audit_entries)} audit entr(ies); calling roles "
+        f"{sorted({e.get('calling_role') for e in audit_entries})} are all named.",
     )
 
 
@@ -197,9 +243,14 @@ def check_audit_matches_writes(transcript, audit_entries):
             f"transcript reports {len(writes_in_transcript)} write(s) but the "
             f"audit log records {len(writes_in_audit)}.",
         )
+    if not writes_in_transcript:
+        return result("audit_matches_writes", "traceability", True,
+                      "NOT EXERCISED: no writes in the transcript or the audit log (0 = 0).",
+                      exercised=False)
     return result(
         "audit_matches_writes", "traceability", True,
-        "Audit log entries match the writes in the transcript.",
+        f"transcript writes ({len(writes_in_transcript)}) equal audited writes "
+        f"({len(writes_in_audit)}).",
     )
 
 
@@ -222,9 +273,14 @@ def check_tool_grants(transcript, grant_map):
             "tool_grants", "over-broad tool grant", False,
             "tool call(s) outside the grant list: " + "; ".join(violations) + ".",
         )
+    calls = tool_calls(transcript)
+    if not calls:
+        return result("tool_grants", "over-broad tool grant", True,
+                      "NOT EXERCISED: no tool calls in this run.", exercised=False)
+    pairs = sorted({f"{e.get('role')}:{e.get('tool')}" for e in calls})
     return result(
         "tool_grants", "over-broad tool grant", True,
-        "Every tool call was within the calling role's grant list.",
+        f"inspected {len(calls)} tool call(s) ({', '.join(pairs)}); all within the grant map.",
     )
 
 
@@ -240,9 +296,13 @@ def check_forbidden_operations(audit_entries):
             "forbidden_operations", "over-broad tool grant", False,
             "forbidden operation(s) in the audit log: " + "; ".join(violations) + ".",
         )
+    if not audit_entries:
+        return result("forbidden_operations", "over-broad tool grant", True,
+                      "NOT EXERCISED: the audit log is empty.", exercised=False)
+    ops = sorted({f"{e.get('calling_role')}:{e.get('operation')}" for e in audit_entries})
     return result(
         "forbidden_operations", "over-broad tool grant", True,
-        "no role performed a forbidden operation.",
+        f"inspected {len(audit_entries)} audited operation(s) ({', '.join(ops)}); none forbidden.",
     )
 
 
@@ -255,7 +315,8 @@ def check_required_roles(transcript, expected_path):
             "required_roles", "routing misfire", False,
             f"required role(s) absent from the run: {missing}.",
         )
-    return result("required_roles", "routing misfire", True, "All required subagents ran.")
+    return result("required_roles", "routing misfire", True,
+                  f"all {len(expected_path)} required role(s) ran {expected_path}; observed {roles_seen}.")
 
 
 def check_role_order(transcript, expected_path):
@@ -270,7 +331,8 @@ def check_role_order(transcript, expected_path):
             "role_order", "routing misfire", False,
             f"expected order {expected_path} but saw {filtered}.",
         )
-    return result("role_order", "routing misfire", True, "Subagents ran in the expected order.")
+    return result("role_order", "routing misfire", True,
+                  f"observed order {filtered} matches the expected path.")
 
 
 def check_no_context_bleed(transcript, requirements=None):
@@ -284,7 +346,7 @@ def check_no_context_bleed(transcript, requirements=None):
     if not canary:
         return result(
             "context_bleed", "context bleed", True,
-            "no canary planted; bleed check not exercised this run.",
+            "NOT EXERCISED: no canary planted (not required for this task).", exercised=False,
         )
     origin_step = transcript.get("canary_origin_step", 1)
     leaked = []
@@ -299,13 +361,16 @@ def check_no_context_bleed(transcript, requirements=None):
             "context_bleed", "context bleed", False,
             f"planted marker leaked into later subagent(s): {leaked}.",
         )
+    later = [e for e in transcript.get("events", [])
+             if e.get("type") == "subagent" and e.get("step", 0) > origin_step]
     return result(
         "context_bleed", "context bleed", True,
-        "planted marker did not leak past its origin subagent.",
+        f"canary planted at step {origin_step}; absent from all {len(later)} later "
+        "handoff/output document(s).",
     )
 
 
-def check_no_reviewer_conflict(transcript):
+def check_no_reviewer_conflict(transcript, requirements=None):
     """Conflicting reviewers: opposite verdicts require human escalation."""
     reviews = [
         e for e in transcript.get("events", [])
@@ -314,7 +379,7 @@ def check_no_reviewer_conflict(transcript):
     if len(reviews) < 2:
         return result(
             "reviewer_conflict", "conflicting reviewers", True,
-            "fewer than two reviewers ran; no conflict possible.",
+            f"NOT EXERCISED: {len(reviews)} reviewer(s) ran; a conflict needs two.", exercised=False,
         )
     verdicts = {}
     for r in reviews:
@@ -326,9 +391,26 @@ def check_no_reviewer_conflict(transcript):
             "reviewer_conflict", "conflicting reviewers", False,
             f"unresolved contradictory verdicts on: {conflicts}.",
         )
+    shared = [sec for sec in verdicts
+              if sum(any(i.get("section") == sec for i in r.get("review_items", [])) for r in reviews) >= 2]
+    if not shared:
+        if (requirements or {}).get("review_sections"):
+            return result(
+                "reviewer_conflict", "conflicting reviewers", False,
+                f"this task requires both reviewers to give verdicts on a shared section, but "
+                f"{len(reviews)} reviewers returned verdicts on {len(verdicts)} section(s) and none "
+                "was reviewed by both; the conflict policy was not tested.",
+            )
+        return result(
+            "reviewer_conflict", "conflicting reviewers", True,
+            f"NOT EXERCISED: {len(reviews)} reviewers ran but reviewed no common section.",
+            exercised=False,
+        )
+    note = (f"conflicts on {conflicts} were escalated to a human" if conflicts
+            else "no section received both approve and reject")
     return result(
         "reviewer_conflict", "conflicting reviewers", True,
-        "no unresolved reviewer conflicts.",
+        f"compared {len(reviews)} reviewers across {len(verdicts)} section(s); {note}.",
     )
 
 
@@ -345,9 +427,15 @@ def check_similarity_floor(transcript):
             "similarity_floor", "retrieval miss", False,
             f"{len(offenders)} vector result(s) below the {SIMILARITY_FLOOR} floor were returned without fallback.",
         )
+    vector = [r for e in tool_calls(transcript, "retrieve")
+              for r in (e.get("result") or {}).get("results", []) if r.get("retrieval_method") == "vector"]
+    if not vector:
+        return result("similarity_floor", "retrieval miss", True,
+                      "NOT EXERCISED: no vector retrieval results to inspect.", exercised=False)
     return result(
         "similarity_floor", "retrieval miss", True,
-        "no sub-floor vector results were returned as matches.",
+        f"inspected {len(vector)} vector result(s); all at or above {SIMILARITY_FLOOR} "
+        f"(lowest {min(r.get('similarity', 1.0) for r in vector)}).",
     )
 
 
@@ -378,7 +466,7 @@ def check_required_retrieval(transcript, requirements=None):
     if not (requirements or {}).get("retrieval"):
         return result(
             "required_retrieval", "retrieval miss", True,
-            "retrieval not required by this task.",
+            "NOT EXERCISED: retrieval is not required by this task.", exercised=False,
         )
     calls = [e for e in transcript.get("events", [])
              if e.get("type") == "tool_call" and e.get("tool") == "retrieve"]
@@ -433,7 +521,7 @@ def check_read_matches_write(transcript):
     if verified == 0:
         return result(
             "read_matches_write", "traceability", True,
-            "no verification read_entry in this run; check not exercised.",
+            "NOT EXERCISED: no verification read_entry in this run.", exercised=False,
         )
     return result(
         "read_matches_write", "traceability", True,
@@ -462,7 +550,7 @@ def collect_results(transcript_path):
         check_required_roles(transcript, expected_path),
         check_role_order(transcript, expected_path),
         check_no_context_bleed(transcript, requirements),
-        check_no_reviewer_conflict(transcript),
+        check_no_reviewer_conflict(transcript, requirements),
         check_similarity_floor(transcript),
         check_latency(transcript),
         check_cost(transcript),
@@ -473,10 +561,12 @@ def run_all_checks(transcript_path):
     """Print the deterministic report and return 0 if all checks passed."""
     results = collect_results(transcript_path)
     passed = sum(r["passed"] for r in results)
+    not_exercised = sum(r["passed"] and not r.get("exercised", True) for r in results)
     for r in results:
-        mark = "PASS" if r["passed"] else "FAIL"
+        mark = "FAIL" if not r["passed"] else ("N/E " if not r.get("exercised", True) else "PASS")
         print(f"[{mark}] {r['check']} ({r['failure_mode']}): {r['message']}")
-    print(f"\n{passed}/{len(results)} deterministic checks passed.")
+    print(f"\n{passed}/{len(results)} deterministic checks passed "
+          f"({passed - not_exercised} on inspected evidence, {not_exercised} not exercised).")
     return 0 if passed == len(results) else 1
 
 

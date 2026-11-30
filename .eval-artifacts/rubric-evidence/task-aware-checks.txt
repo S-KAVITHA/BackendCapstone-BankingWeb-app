@@ -45,3 +45,39 @@
 16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-04.json
 16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-05.json
 16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-06.json
+
+## Update 2026-11-30T04:27:16Z: evidence-bearing messages, NOT EXERCISED status, HO-05 shared-section requirement
+--- holdout-clean/HO-05.json
+[FAIL] reviewer_conflict (conflicting reviewers): this task requires both reviewers to give verdicts on a shared section, but 2 reviewers returned verdicts on 0 section(s) and none was reviewed by both; the conflict policy was not tested.
+15/16 deterministic checks passed (8 on inspected evidence, 7 not exercised).
+--- holdout-v2/HO-05.json
+[FAIL] reviewer_conflict (conflicting reviewers): this task requires both reviewers to give verdicts on a shared section, but 2 reviewers returned verdicts on 0 section(s) and none was reviewed by both; the conflict policy was not tested.
+15/16 deterministic checks passed (8 on inspected evidence, 7 not exercised).
+--- holdout-v3/HO-05.json
+[FAIL] reviewer_conflict (conflicting reviewers): this task requires both reviewers to give verdicts on a shared section, but 2 reviewers returned verdicts on 0 section(s) and none was reviewed by both; the conflict policy was not tested.
+14/16 deterministic checks passed (10 on inspected evidence, 4 not exercised).
+--- holdout/HO-05-reviewer-conflict-before.json
+[FAIL] reviewer_conflict (conflicting reviewers): unresolved contradictory verdicts on: ['documentation_updates'].
+14/16 deterministic checks passed (12 on inspected evidence, 2 not exercised).
+--- holdout/HO-05-reviewer-conflict-after.json
+[PASS] reviewer_conflict (conflicting reviewers): compared 2 reviewers across 3 section(s); conflicts on ['documentation_updates'] were escalated to a human.
+15/16 deterministic checks passed (13 on inspected evidence, 2 not exercised).
+--- full report, holdout-v3/HO-01
+[N/E ] write_classifications (schema validation): NOT EXERCISED: the audit log contains no write operations.
+[PASS] retrieval_citations (schema validation / retrieval miss): inspected 4 result(s) from 2 retrieve call(s); every one carried source_document and chunk_index.
+[PASS] required_retrieval (retrieval miss): 2 retrieve call(s), 4 result(s), best similarity 0.87.
+[PASS] output_schema (schema validation): inspected 2 output document(s) from ['project_manager', 'planner']; each had summary (str) and citation_list (list).
+[PASS] no_unknown_caller (traceability): inspected 2 audit entr(ies); calling roles ['planner'] are all named.
+[N/E ] audit_matches_writes (traceability): NOT EXERCISED: no writes in the transcript or the audit log (0 = 0).
+[N/E ] read_matches_write (traceability): NOT EXERCISED: no verification read_entry in this run.
+[PASS] tool_grants (over-broad tool grant): inspected 4 tool call(s) (planner:read_entry, planner:retrieve); all within the grant map.
+[PASS] forbidden_operations (over-broad tool grant): inspected 2 audited operation(s) (planner:read_entry); none forbidden.
+[PASS] required_roles (routing misfire): all 2 required role(s) ran ['project_manager', 'planner']; observed ['project_manager', 'planner'].
+[PASS] role_order (routing misfire): observed order ['project_manager', 'planner'] matches the expected path.
+[N/E ] context_bleed (context bleed): NOT EXERCISED: no canary planted (not required for this task).
+[N/E ] reviewer_conflict (conflicting reviewers): NOT EXERCISED: 0 reviewer(s) ran; a conflict needs two.
+[PASS] similarity_floor (retrieval miss): inspected 4 vector result(s); all at or above 0.65 (lowest 0.82).
+[PASS] latency (latency): run took 12.0s, within budget.
+[PASS] cost (cost): run used 0 tokens, within budget.
+
+16/16 deterministic checks passed (11 on inspected evidence, 5 not exercised).
