@@ -60,10 +60,11 @@ This document describes the memory system as submitted for the BankingProject_Ba
 
 * **Belongs here:** larger documents that are needed only for specific tasks. The agent finds them through an index and queries by keyword. They are never loaded automatically, and the agent never reads the whole directory.
 * **Current state:**
-  * The banking backend workflow does not need any reference documents yet.
-  * The directory holds 7 `proj-csv` documents. These were added in `d5ee4f9` as the corpus for the retrieval exercise (see `docs/retrieval-ground-truth.md`). They belong to that exercise, not to the banking workflow.
-  * `.memory/reference/MEMORY_INDEX.md` indexes the layer. It records that the banking workflow has no reference documents yet, and lists the `proj-csv` documents with keywords and classifications.
-* **Future condition for adding banking references:** a large document that only some tasks need, such as an API specification for the `Customer` and `Admin` endpoints or a database schema. Such a document would be too big to load at startup and would not change behavior on every task.
+  * **Banking workflow (`proj-lessons`):** 7 Lessons Learned documents (`lesson-*.md`, `internal`/`public`), added 2026-11-19 (`ef43928`). Each records what happened in a real run on this codebase, what was learned, and how to apply it. Agents reach them only through `mcp__retrieval__retrieve`, capped at `internal` (Run 032).
+  * **Retrieval-exercise corpus (`proj-csv`):** 7 documents added in `d5ee4f9` (see `docs/retrieval-ground-truth.md`). They belong to that exercise, not to the banking workflow.
+  * `.memory/reference/MEMORY_INDEX.md` indexes both groups with keywords and classifications.
+* **Why lessons are references, not project memory:** they are background evidence a task looks up when relevant, not decisions every session must load. Decisions that change behavior stay in `.memory/project/`.
+* **Future condition for adding more banking references:** a large document that only some tasks need, such as an API specification for the `Customer` and `Admin` endpoints or a database schema.
 * **Who may update:** humans only. Agent writes are blocked by deny rules in `.claude/settings.json`.
 * **Review triggers:** the referenced system changes, or the document is no longer used by any task.
 * **Confidential test fixtures live outside memory:** documents classified `confidential` are never stored in `.memory/`. Fixtures used to test classification exclusion (`cost-breakdown.md`, `lesson-datasource-credentials.md`) are kept in `test-fixtures/retrieval/` or restored from git into a temporary test corpus, and contain no real credential values.

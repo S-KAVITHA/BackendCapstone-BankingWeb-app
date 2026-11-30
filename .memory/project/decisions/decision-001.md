@@ -4,7 +4,10 @@
 2026-08-25
 
 ## Review by
-2026-11-26
+2027-02-28
+
+## Last confirmed
+2026-11-30 by the project owner (confirmed in session; decision still accurate)
 
 ## Status
 Active
