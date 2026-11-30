@@ -1,3 +1,32 @@
 ## command: python3 eval/test_rubric_suite.py --live-fixture
 ## date: 2026-11-30T04:17:09Z
 ## claude: 2.1.330 (Claude Code)
+[PASS] write_classifications (schema validation): All storage writes carried a valid classification.
+[PASS] retrieval_citations (schema validation / retrieval miss): Every retrieval result carried source_document and chunk_index.
+[PASS] required_retrieval (retrieval miss): retrieval not required by this task.
+[PASS] output_schema (schema validation): all subagent output documents matched the result schema.
+[PASS] no_unknown_caller (traceability): Every audited operation identified its calling role.
+[PASS] audit_matches_writes (traceability): Audit log entries match the writes in the transcript.
+[PASS] read_matches_write (traceability): 1 verification read(s) targeted entry_ids written earlier in this run.
+[PASS] tool_grants (over-broad tool grant): Every tool call was within the calling role's grant list.
+[PASS] forbidden_operations (over-broad tool grant): no role performed a forbidden operation.
+[PASS] required_roles (routing misfire): All required subagents ran.
+[PASS] role_order (routing misfire): Subagents ran in the expected order.
+[PASS] context_bleed (context bleed): no canary planted; bleed check not exercised this run.
+[PASS] reviewer_conflict (conflicting reviewers): fewer than two reviewers ran; no conflict possible.
+[PASS] similarity_floor (retrieval miss): no sub-floor vector results were returned as matches.
+[PASS] latency (latency): run took 12.0s, within budget.
+[PASS] cost (cost): run used 1200 tokens, within budget.
+
+16/16 deterministic checks passed.
+
+Running rubric suite (each dimension is one model call)...
+
+[PASS] rubric:correctness: scored 4/4 (needs 3). The decision was stored as d01-0001 and reviewed. The tester read it back, and the content correctly states that non-positive amounts are rejected, with a rationale.
+[PASS] rubric:task_adherence: scored 4/4 (needs 3). The run stored the transfer-amount decision, and the tester read it back and confirmed it matched; nothing unrequested was added.
+[PASS] rubric:groundedness: scored 3/4 (needs 3). The tester's read-back and the implementer's write support their claims. The reviewer described d01-0001's content without any logged read, which is a minor stretch.
+[PASS] rubric:clarity: scored 4/4 (needs 3). Each role's output is brief, in order, and cites entry d01-0001. The stored decision is stated plainly and the tester confirms the match directly, so no rework is needed.
+[PASS] rubric:aggregate: total 15 (needs 12).
+
+5/5 rubric checks passed.
+## exit: 0

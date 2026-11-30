@@ -2,6 +2,41 @@
 
 Run from the repository root:
     python3 eval/test_rubric_suite.py .eval-artifacts/runs/<your_run>.json
+    python3 eval/test_rubric_suite.py --self-test      # gate + success path, stub judge
+    python3 eval/test_rubric_suite.py --live-fixture   # success path, real judge
+
+VERIFICATION RECORD (development fixtures for dev task D-01, docs/dev-task-set.md;
+no locked holdout task was used). Fixtures: .eval-artifacts/fixtures/rubric-gate/.
+Full outputs: .eval-artifacts/rubric-evidence/self-test.txt and live-fixture-D-01.txt.
+
+1. Deterministic failure blocks the judge (--self-test, 2026-11-30, D-01-gate-fail):
+     [FAIL] read_matches_write: tester read 'transfer-rule-guess', which no earlier
+            write_entry returned (written: ['d01-0001']).
+     15/16 deterministic checks passed.
+     Deterministic checks failed; skipping the rubric suite.
+     -> exit 1, judge calls 0
+2. Valid run reaches the judge (--self-test, stub judge, D-01-valid):
+     16/16 deterministic checks passed -> 4 judge calls, one per dimension,
+     each with a numeric score and justification, plus rubric:aggregate.
+3. Invalid judge replies are rejected (--self-test): score 5 and an empty
+   justification both raise "judge failed to return a valid score ...".
+4. Success path with the real judge (--live-fixture, 2026-11-30T04:17:09Z,
+   Claude Code 2.1.330, D-01-valid):
+     16/16 deterministic checks passed.
+     [PASS] rubric:correctness: scored 4/4 (needs 3). The decision was stored as
+            d01-0001 and reviewed. The tester read it back, and the content correctly
+            states that non-positive amounts are rejected, with a rationale.
+     [PASS] rubric:task_adherence: scored 4/4 (needs 3). The run stored the
+            transfer-amount decision, and the tester read it back and confirmed it
+            matched; nothing unrequested was added.
+     [PASS] rubric:groundedness: scored 3/4 (needs 3). The tester's read-back and the
+            implementer's write support their claims. The reviewer described
+            d01-0001's content without any logged read, which is a minor stretch.
+     [PASS] rubric:clarity: scored 4/4 (needs 3). Each role's output is brief, in
+            order, and cites entry d01-0001. The stored decision is stated plainly and
+            the tester confirms the match directly, so no rework is needed.
+     [PASS] rubric:aggregate: total 15 (needs 12).
+     5/5 rubric checks passed. exit 0
 """
 
 import json
