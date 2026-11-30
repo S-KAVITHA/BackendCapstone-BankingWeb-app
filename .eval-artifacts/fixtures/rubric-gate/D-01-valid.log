@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-30T00:00:00Z", "operation": "write_entry", "project_id": "dev-d01", "entry_id": "d01-0001", "classification": "internal", "calling_role": "implementer"}
+{"timestamp": "2026-11-30T00:00:01Z", "operation": "read_entry", "project_id": "dev-d01", "entry_id": "d01-0001", "classification": "internal", "calling_role": "tester"}

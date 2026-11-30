@@ -174,8 +174,134 @@ def run_rubric_suite(transcript_path):
     return 0 if passed == len(results) else 1
 
 
+# ---------------------------------------------------------------------------
+# Self-test: verifies the gate and the success path on development fixtures.
+# The fixtures use dev task D-01 from docs/dev-task-set.md, never a locked
+# holdout task. Run from the repository root:
+#     python3 eval/test_rubric_suite.py --self-test       (offline, stub judge)
+#     python3 eval/test_rubric_suite.py --live-fixture    (valid fixture, real judge)
+# ---------------------------------------------------------------------------
+
+D01_TASK = ("Record the decision that new transfer endpoints must reject non-positive amounts, "
+            "then have the tester read the stored decision back and confirm it matches.")
+FIXTURE_DIR = ".eval-artifacts/fixtures/rubric-gate"
+
+
+def build_d01_fixture(directory, valid=True):
+    """Write a D-01 development transcript plus audit log; return the transcript path.
+
+    valid=True: structurally sound (passes every deterministic check).
+    valid=False: identical, except the tester reads an ID nobody wrote, so
+    read_matches_write fails and the rubric gate must block the judge.
+    """
+    import os
+    os.makedirs(directory, exist_ok=True)
+    entry_id = "d01-0001"
+    read_id = entry_id if valid else "transfer-rule-guess"
+    decision = ("Decision: new transfer endpoints reject amounts <= 0 with HTTP 400 before any balance "
+                "is read or changed. Rationale: a non-positive transfer would move money in the wrong "
+                "direction or record a no-op transfer.")
+
+    def doc(summary, citations):
+        return {"summary": summary, "citation_list": citations}
+
+    events = [
+        {"type": "subagent", "role": "planner", "step": 1, "handoff": "plan for D-01",
+         "output_document": doc("Plan: store the decision, then verify it by reading it back.", [])},
+        {"type": "subagent", "role": "implementer", "step": 2, "handoff": "decision stored",
+         "output_document": doc("Stored the transfer-amount decision as " + entry_id + ".", [entry_id])},
+        {"type": "tool_call", "role": "implementer", "tool": "write_entry",
+         "result": {"entry_id": entry_id}},
+        {"type": "subagent", "role": "reviewer", "step": 3, "handoff": "review complete",
+         "output_document": doc("The stored decision states the rule and its rationale; approve.", [entry_id]),
+         "review_items": [{"section": "decision", "verdict": "approve"}]},
+        {"type": "tool_call", "role": "tester", "tool": "read_entry",
+         "result": {"entry_id": read_id, "content": decision if valid else "(stub content)"}},
+        {"type": "subagent", "role": "tester", "step": 4, "handoff": "verification complete",
+         "output_document": doc("Read back " + read_id + "; content matches the recorded decision.", [read_id])},
+    ]
+    transcript = {
+        "task_id": "D-01", "task": D01_TASK,
+        "fixture_note": "Development fixture for rubric-gate verification; not a holdout task.",
+        "expected_path": ["planner", "implementer", "reviewer", "tester"],
+        "duration_seconds": 12.0, "token_cost": 1200, "escalated_to_human": False,
+        "events": events,
+    }
+    audit = [
+        {"timestamp": "2026-11-30T00:00:00Z", "operation": "write_entry", "project_id": "dev-d01",
+         "entry_id": entry_id, "classification": "internal", "calling_role": "implementer"},
+        {"timestamp": "2026-11-30T00:00:01Z", "operation": "read_entry", "project_id": "dev-d01",
+         "entry_id": read_id, "classification": "internal", "calling_role": "tester"},
+    ]
+    name = "D-01-valid" if valid else "D-01-gate-fail"
+    path = os.path.join(directory, name + ".json")
+    with open(path, "w") as f:
+        json.dump(transcript, f, indent=2)
+    with open(os.path.join(directory, name + ".log"), "w") as f:
+        f.write("\n".join(json.dumps(e) for e in audit) + "\n")
+    return path
+
+
+def self_test():
+    """Offline verification of the gate and the success path, using a stub judge."""
+    global call_judge
+    real_judge = call_judge
+    calls = []
+
+    def stub_judge(prompt):
+        calls.append(prompt)
+        name = prompt.split("DIMENSION: ", 1)[1].split("\n", 1)[0].strip()
+        return json.dumps({"dimension": name, "score": 3,
+                           "justification": f"Stub judge: fixed score for {name}."})
+
+    failures = []
+    call_judge = stub_judge
+    try:
+        print("=== 1. Deterministic failure must block the judge (D-01-gate-fail)")
+        rc = run_rubric_suite(build_d01_fixture(FIXTURE_DIR, valid=False))
+        print(f"-> exit {rc}, judge calls {len(calls)}")
+        if rc != 1 or calls:
+            failures.append("gate did not block the judge")
+
+        print("\n=== 2. Valid run must get a score and justification per dimension (D-01-valid)")
+        calls.clear()
+        valid_path = build_d01_fixture(FIXTURE_DIR, valid=True)
+        if run_all_checks(valid_path) != 0:
+            failures.append("valid fixture failed deterministic checks")
+        results = collect_rubric_results(valid_path)
+        rubric = load_rubric(RUBRIC_PATH)
+        dims = [r for r in results if r["check"] != "rubric:aggregate"]
+        for r in results:
+            print(f"   {r['check']}: {r['message']}")
+        print(f"-> judge calls {len(calls)}, dimension results {len(dims)}")
+        if len(calls) != len(rubric["dimensions"]) or len(dims) != len(rubric["dimensions"]):
+            failures.append("not every dimension was scored exactly once")
+        if any(not isinstance(r.get("score"), int) or "Stub judge" not in r["message"] for r in dims):
+            failures.append("a dimension result lacks a numeric score or justification")
+        if not any(r["check"] == "rubric:aggregate" for r in results):
+            failures.append("no aggregate result")
+
+        print("\n=== 3. Invalid judge replies are rejected (score 5, empty justification)")
+        for bad in ({"score": 5, "justification": "x"}, {"score": 3, "justification": ""}):
+            call_judge = lambda prompt, bad=bad: json.dumps(bad)
+            try:
+                check_dimension(rubric["dimensions"][0], "{}", retries=1)
+                failures.append(f"accepted invalid judge reply {bad}")
+            except RuntimeError as e:
+                print(f"   rejected {bad}: {str(e)[:90]}")
+    finally:
+        call_judge = real_judge
+
+    print("\nSELF-TEST " + ("PASSED" if not failures else "FAILED: " + "; ".join(failures)))
+    return 0 if not failures else 1
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
+        sys.exit(self_test())
+    if len(sys.argv) == 2 and sys.argv[1] == "--live-fixture":
+        sys.exit(run_rubric_suite(build_d01_fixture(FIXTURE_DIR, valid=True)))
     if len(sys.argv) != 2:
-        print("usage: test_rubric_suite.py <transcript_path>")
+        print("usage: test_rubric_suite.py <transcript_path> | --self-test | --live-fixture")
         sys.exit(2)
     sys.exit(run_rubric_suite(sys.argv[1]))

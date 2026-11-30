@@ -1,0 +1,3 @@
+## command: python3 eval/test_rubric_suite.py --live-fixture
+## date: 2026-11-30T04:17:09Z
+## claude: 2.1.330 (Claude Code)

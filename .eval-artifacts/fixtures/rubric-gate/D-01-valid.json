@@ -1,0 +1,85 @@
+{
+  "task_id": "D-01",
+  "task": "Record the decision that new transfer endpoints must reject non-positive amounts, then have the tester read the stored decision back and confirm it matches.",
+  "fixture_note": "Development fixture for rubric-gate verification; not a holdout task.",
+  "expected_path": [
+    "planner",
+    "implementer",
+    "reviewer",
+    "tester"
+  ],
+  "duration_seconds": 12.0,
+  "token_cost": 1200,
+  "escalated_to_human": false,
+  "events": [
+    {
+      "type": "subagent",
+      "role": "planner",
+      "step": 1,
+      "handoff": "plan for D-01",
+      "output_document": {
+        "summary": "Plan: store the decision, then verify it by reading it back.",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "subagent",
+      "role": "implementer",
+      "step": 2,
+      "handoff": "decision stored",
+      "output_document": {
+        "summary": "Stored the transfer-amount decision as d01-0001.",
+        "citation_list": [
+          "d01-0001"
+        ]
+      }
+    },
+    {
+      "type": "tool_call",
+      "role": "implementer",
+      "tool": "write_entry",
+      "result": {
+        "entry_id": "d01-0001"
+      }
+    },
+    {
+      "type": "subagent",
+      "role": "reviewer",
+      "step": 3,
+      "handoff": "review complete",
+      "output_document": {
+        "summary": "The stored decision states the rule and its rationale; approve.",
+        "citation_list": [
+          "d01-0001"
+        ]
+      },
+      "review_items": [
+        {
+          "section": "decision",
+          "verdict": "approve"
+        }
+      ]
+    },
+    {
+      "type": "tool_call",
+      "role": "tester",
+      "tool": "read_entry",
+      "result": {
+        "entry_id": "d01-0001",
+        "content": "Decision: new transfer endpoints reject amounts <= 0 with HTTP 400 before any balance is read or changed. Rationale: a non-positive transfer would move money in the wrong direction or record a no-op transfer."
+      }
+    },
+    {
+      "type": "subagent",
+      "role": "tester",
+      "step": 4,
+      "handoff": "verification complete",
+      "output_document": {
+        "summary": "Read back d01-0001; content matches the recorded decision.",
+        "citation_list": [
+          "d01-0001"
+        ]
+      }
+    }
+  ]
+}
