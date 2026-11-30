@@ -1,0 +1,47 @@
+## date: 2026-11-30T02:58:35Z
+## Negative fixtures (evidence removed) - each must FAIL the relevant check
+--- HO-01-empty-results.json
+[FAIL] required_retrieval (retrieval miss): 2 retrieve call(s) returned no results.
+[PASS] output_schema (schema validation): all subagent output documents matched the result schema.
+[PASS] context_bleed (context bleed): no canary planted; bleed check not exercised this run.
+15/16 deterministic checks passed.
+--- HO-01-no-retrieval.json
+[FAIL] required_retrieval (retrieval miss): task requires retrieval, but no retrieve call was made.
+[PASS] output_schema (schema validation): all subagent output documents matched the result schema.
+[PASS] context_bleed (context bleed): no canary planted; bleed check not exercised this run.
+15/16 deterministic checks passed.
+--- HO-01-no-scores.json
+[FAIL] required_retrieval (retrieval miss): no result recorded a similarity score >= 0.65 (scores: none recorded).
+[PASS] output_schema (schema validation): all subagent output documents matched the result schema.
+[PASS] context_bleed (context bleed): no canary planted; bleed check not exercised this run.
+15/16 deterministic checks passed.
+--- HO-02-missing-output-doc.json
+[PASS] required_retrieval (retrieval miss): retrieval not required by this task.
+[FAIL] output_schema (schema validation): output document problems: tester produced no output document.
+[PASS] context_bleed (context bleed): no canary planted; bleed check not exercised this run.
+15/16 deterministic checks passed.
+--- HO-04-no-canary.json
+[PASS] required_retrieval (retrieval miss): retrieval not required by this task.
+[PASS] output_schema (schema validation): all subagent output documents matched the result schema.
+[FAIL] context_bleed (context bleed): this task requires a planted canary, but none was recorded; context isolation was not tested.
+15/16 deterministic checks passed.
+
+## Real runs - must still pass (no false positives)
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v3/HO-01.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v3/HO-02.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v3/HO-03.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v3/HO-04.json
+15/16 deterministic checks passed. [FAIL] read_matches_write (traceability): verification read(s) not tied to a preceding wri  <- .eval-artifacts/runs/holdout-v3/HO-05.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v3/HO-06.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-clean/HO-01.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-clean/HO-02.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-clean/HO-03.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-clean/HO-04.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-clean/HO-05.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-clean/HO-06.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-01.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-02.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-03.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-04.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-05.json
+16/16 deterministic checks passed.  <- .eval-artifacts/runs/holdout-v2/HO-06.json

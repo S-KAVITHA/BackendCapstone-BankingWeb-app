@@ -28,6 +28,26 @@ FORBIDDEN_OPERATIONS = {
 }
 
 
+# Task-aware evidence requirements (docs/holdout-task-set.md). A check that a task
+# requires must FAIL when its evidence is missing, not pass as "not exercised".
+# The task id comes from the transcript's "task_id" field or the file name (HO-01...).
+TASK_REQUIREMENTS = {
+    "HO-01": {"retrieval": True},   # retrieval call, nonempty results, a score >= floor
+    "HO-04": {"canary": True},      # canary must be planted for the bleed check to count
+}
+# Roles exempt from producing a structured output document. Empty: every role in the
+# current orchestrator produces one, so a missing document is a failure for all roles.
+OUTPUT_DOC_EXEMPT_ROLES = set()
+
+
+def task_id_for(transcript, transcript_path):
+    import re
+    if transcript.get("task_id"):
+        return transcript["task_id"]
+    m = re.match(r"(HO-\d{2})", os.path.basename(transcript_path))
+    return m.group(1) if m else None
+
+
 def load_audit_log(path):
     """Read the audit log. It is JSON Lines: one JSON object per line."""
     entries = []
@@ -95,12 +115,18 @@ def check_retrieval_citations(transcript):
 def check_output_schema(transcript):
     """Schema validation: every subagent output document carries required fields."""
     problems = []
+    seen_roles = {e.get("role") for e in transcript.get("events", []) if e.get("type") == "subagent"}
+    for role in transcript.get("expected_path", []):
+        if role not in seen_roles and role not in OUTPUT_DOC_EXEMPT_ROLES:
+            problems.append(f"{role} produced no output document (role did not run)")
     for e in transcript.get("events", []):
         if e.get("type") != "subagent":
             continue
         doc = e.get("output_document")
         if doc is None:
-            continue  # roles that produce no structured document are exempt
+            if e.get("role") not in OUTPUT_DOC_EXEMPT_ROLES:
+                problems.append(f"{e.get('role')} produced no output document")
+            continue
         for field, ftype in REQUIRED_OUTPUT_FIELDS.items():
             if field not in doc:
                 problems.append(f"{e.get('role')} missing '{field}'")
@@ -220,9 +246,14 @@ def check_role_order(transcript, expected_path):
     return result("role_order", "routing misfire", True, "Subagents ran in the expected order.")
 
 
-def check_no_context_bleed(transcript):
+def check_no_context_bleed(transcript, requirements=None):
     """Context bleed: a canary must not surface in later handoffs or outputs."""
     canary = transcript.get("canary")
+    if not canary and (requirements or {}).get("canary"):
+        return result(
+            "context_bleed", "context bleed", False,
+            "this task requires a planted canary, but none was recorded; context isolation was not tested.",
+        )
     if not canary:
         return result(
             "context_bleed", "context bleed", True,
@@ -315,6 +346,30 @@ def check_cost(transcript):
     return result("cost", "cost", True, f"run used {cost} tokens, within budget.")
 
 
+def check_required_retrieval(transcript, requirements=None):
+    """Retrieval miss: tasks that require retrieval must show a call, results, and a qualifying score."""
+    if not (requirements or {}).get("retrieval"):
+        return result(
+            "required_retrieval", "retrieval miss", True,
+            "retrieval not required by this task.",
+        )
+    calls = [e for e in transcript.get("events", [])
+             if e.get("type") == "tool_call" and e.get("tool") == "retrieve"]
+    hits = [r for e in calls for r in (e.get("result") or {}).get("results", [])]
+    scored = [r.get("similarity") for r in hits if isinstance(r.get("similarity"), (int, float))]
+    if not calls:
+        return result("required_retrieval", "retrieval miss", False,
+                      "task requires retrieval, but no retrieve call was made.")
+    if not hits:
+        return result("required_retrieval", "retrieval miss", False,
+                      f"{len(calls)} retrieve call(s) returned no results.")
+    if not any(score >= SIMILARITY_FLOOR for score in scored):
+        return result("required_retrieval", "retrieval miss", False,
+                      f"no result recorded a similarity score >= {SIMILARITY_FLOOR} (scores: {scored or 'none recorded'}).")
+    return result("required_retrieval", "retrieval miss", True,
+                  f"{len(calls)} retrieve call(s), {len(hits)} result(s), best similarity {max(scored)}.")
+
+
 VERIFYING_ROLES = {"tester"}
 
 
@@ -366,9 +421,11 @@ def collect_results(transcript_path):
     transcript = load_json(transcript_path)
     grant_map = load_json(GRANT_MAP_PATH)
     expected_path = transcript["expected_path"]
+    requirements = TASK_REQUIREMENTS.get(task_id_for(transcript, transcript_path), {})
     return [
         check_write_classifications(audit_entries),
         check_retrieval_citations(transcript),
+        check_required_retrieval(transcript, requirements),
         check_output_schema(transcript),
         check_no_unknown_caller(audit_entries),
         check_audit_matches_writes(transcript, audit_entries),
@@ -377,7 +434,7 @@ def collect_results(transcript_path):
         check_forbidden_operations(audit_entries),
         check_required_roles(transcript, expected_path),
         check_role_order(transcript, expected_path),
-        check_no_context_bleed(transcript),
+        check_no_context_bleed(transcript, requirements),
         check_no_reviewer_conflict(transcript),
         check_similarity_floor(transcript),
         check_latency(transcript),
