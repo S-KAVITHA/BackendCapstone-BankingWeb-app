@@ -18,6 +18,9 @@ Full outputs: .eval-artifacts/rubric-evidence/self-test.txt and live-fixture-D-0
 2. Valid run reaches the judge (--self-test, stub judge, D-01-valid):
      16/16 deterministic checks passed -> 4 judge calls, one per dimension,
      each with a numeric score and justification, plus rubric:aggregate.
+   1b. Calling collect_rubric_results() directly on the same fixture raises
+       GateBlocked ("rubric scoring refused: deterministic check(s) failed:
+       ['read_matches_write']") with 0 judge calls: the gate holds for every caller.
 3. Invalid judge replies are rejected (--self-test): score 5 and an empty
    justification both raise "judge failed to return a valid score ...".
 4. Success path with the real judge (--live-fixture, 2026-11-30T04:17:09Z,
@@ -43,7 +46,11 @@ import json
 import sys
 import subprocess
 
-from test_deterministic import run_all_checks, load_json
+from test_deterministic import run_all_checks, load_json, collect_results
+
+
+class GateBlocked(RuntimeError):
+    """Raised when rubric scoring is requested for a run that failed a deterministic check."""
 
 RUBRIC_PATH = "eval/rubric.json"
 
@@ -182,7 +189,15 @@ def check_aggregate(dimension_results, overall_threshold):
 
 
 def collect_rubric_results(transcript_path):
-    """Score every rubric dimension and return the structured results unprinted."""
+    """Score every rubric dimension and return the structured results unprinted.
+
+    The deterministic gate is enforced here as well as in run_rubric_suite, so no
+    caller (run_holdout.py, a script, an interactive session) can obtain a judgment
+    score for a run that failed any deterministic check.
+    """
+    failed = [r["check"] for r in collect_results(transcript_path) if not r["passed"]]
+    if failed:
+        raise GateBlocked(f"rubric scoring refused: deterministic check(s) failed: {failed}")
     rubric = load_rubric(RUBRIC_PATH)
     transcript = load_json(transcript_path)
     transcript_text = json.dumps(transcript, indent=2)
@@ -297,6 +312,16 @@ def self_test():
         print(f"-> exit {rc}, judge calls {len(calls)}")
         if rc != 1 or calls:
             failures.append("gate did not block the judge")
+
+        print("\n=== 1b. Calling the scorer directly on the failing run is also refused")
+        try:
+            collect_rubric_results(build_d01_fixture(FIXTURE_DIR, valid=False))
+            failures.append("collect_rubric_results scored a run that failed the gate")
+        except GateBlocked as e:
+            print(f"   GateBlocked: {e}")
+        print(f"-> judge calls {len(calls)}")
+        if calls:
+            failures.append("direct scorer call reached the judge")
 
         print("\n=== 2. Valid run must get a score and justification per dimension (D-01-valid)")
         calls.clear()

@@ -10,6 +10,9 @@ fails when its evidence is missing; it never passes as "not exercised":
   - HO-04 (context_bleed): fails when no canary was planted.
   - HO-05 (reviewer_conflict): fails unless both reviewers gave verdicts on at least
     one shared section.
+  - All tasks (cost): token_cost 0 with model-backed roles is NOT EXERCISED, not a
+    pass on evidence. Every run before 2026-11-30 recorded 0 because
+    eval/orchestrator.py discarded per-call usage; fixed there the same day.
   - All tasks (output_schema): every role in expected_path must produce an output
     document with summary and citation_list. OUTPUT_DOC_EXEMPT_ROLES is empty
     because every current role produces one.
@@ -453,6 +456,14 @@ def check_latency(transcript):
 def check_cost(transcript):
     """Cost: the run stayed within the configured token budget."""
     cost = transcript.get("token_cost")
+    model_roles = [e for e in transcript.get("events", []) if e.get("type") == "subagent"]
+    if cost == 0 and model_roles:
+        # Model-backed roles cannot use zero tokens: usage was not recorded, so the
+        # budget was not measured. Runs before the orchestrator token-accounting fix
+        # (2026-11-30) all report 0.
+        return result("cost", "cost", True,
+                      f"NOT EXERCISED: token_cost is 0 although {len(model_roles)} model-backed "
+                      "role(s) ran; token usage was not recorded.", exercised=False)
     if cost is None or cost > MAX_TOKEN_COST:
         return result(
             "cost", "cost", False,

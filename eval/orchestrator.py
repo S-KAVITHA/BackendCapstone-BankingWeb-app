@@ -458,9 +458,10 @@ def run_role(
     project_id: str,
     audit_entries: list,
     canary: str | None,
-) -> tuple[str, dict, list, list]:
+) -> tuple[str, dict, list, list, int]:
     """
-    Run one subagent role.
+    Run one subagent role. The fifth return value is the role's total model tokens
+    (input + output across every model call); run_orchestrator sums it into token_cost.
 
     Returns:
         next_handoff    - text for the following role
@@ -476,6 +477,7 @@ def run_role(
 
     tool_events: list[dict] = []
     final_text = ""
+    role_tokens = 0
 
     print(f"  [{role}] starting (step {step})", flush=True)
 
@@ -491,6 +493,7 @@ def run_role(
 
         response = client.messages.create(**kwargs)
         token_count = response.usage.input_tokens + response.usage.output_tokens
+        role_tokens += token_count
 
         # Collect text and tool_use blocks
         text_parts: list[str] = []
@@ -564,7 +567,7 @@ def run_role(
     next_handoff = json.dumps(scoped_handoff, indent=2)
 
     print(f"  [{role}] done. handoff: {next_handoff[:80]}...", flush=True)
-    return next_handoff, output_document, review_items, tool_events
+    return next_handoff, output_document, review_items, tool_events, role_tokens
 
 
 # ── orchestrator ──────────────────────────────────────────────────────────────
@@ -592,7 +595,7 @@ def run_orchestrator(
     for step, role in enumerate(expected_path, start=1):
 
         role_start = time.time()
-        next_handoff, output_doc, review_items, tool_events = run_role(
+        next_handoff, output_doc, review_items, tool_events, role_tokens = run_role(
             client=client,
             role=role,
             task=task,
@@ -602,6 +605,8 @@ def run_orchestrator(
             audit_entries=audit_entries,
             canary=canary,
         )
+
+        total_tokens += role_tokens
 
         # Record all tool calls for this role
         transcript_events.extend(tool_events)

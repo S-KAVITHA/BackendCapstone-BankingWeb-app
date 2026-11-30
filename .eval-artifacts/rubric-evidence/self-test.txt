@@ -1,46 +1,50 @@
 === 1. Deterministic failure must block the judge (D-01-gate-fail)
-[PASS] write_classifications (schema validation): All storage writes carried a valid classification.
-[PASS] retrieval_citations (schema validation / retrieval miss): Every retrieval result carried source_document and chunk_index.
-[PASS] required_retrieval (retrieval miss): retrieval not required by this task.
-[PASS] output_schema (schema validation): all subagent output documents matched the result schema.
-[PASS] no_unknown_caller (traceability): Every audited operation identified its calling role.
-[PASS] audit_matches_writes (traceability): Audit log entries match the writes in the transcript.
+[PASS] write_classifications (schema validation): inspected 1 audited write(s); classifications ['internal'] are all allowed.
+[N/E ] retrieval_citations (schema validation / retrieval miss): NOT EXERCISED: 0 retrieve call(s), no results to inspect.
+[N/E ] required_retrieval (retrieval miss): NOT EXERCISED: retrieval is not required by this task.
+[PASS] output_schema (schema validation): inspected 4 output document(s) from ['planner', 'implementer', 'reviewer', 'tester']; each had summary (str) and citation_list (list).
+[PASS] no_unknown_caller (traceability): inspected 2 audit entr(ies); calling roles ['implementer', 'tester'] are all named.
+[PASS] audit_matches_writes (traceability): transcript writes (1) equal audited writes (1).
 [FAIL] read_matches_write (traceability): verification read(s) not tied to a preceding write: tester read 'transfer-rule-guess', which no earlier write_entry returned (written: ['d01-0001']).
-[PASS] tool_grants (over-broad tool grant): Every tool call was within the calling role's grant list.
-[PASS] forbidden_operations (over-broad tool grant): no role performed a forbidden operation.
-[PASS] required_roles (routing misfire): All required subagents ran.
-[PASS] role_order (routing misfire): Subagents ran in the expected order.
-[PASS] context_bleed (context bleed): no canary planted; bleed check not exercised this run.
-[PASS] reviewer_conflict (conflicting reviewers): fewer than two reviewers ran; no conflict possible.
-[PASS] similarity_floor (retrieval miss): no sub-floor vector results were returned as matches.
+[PASS] tool_grants (over-broad tool grant): inspected 2 tool call(s) (implementer:write_entry, tester:read_entry); all within the grant map.
+[PASS] forbidden_operations (over-broad tool grant): inspected 2 audited operation(s) (implementer:write_entry, tester:read_entry); none forbidden.
+[PASS] required_roles (routing misfire): all 4 required role(s) ran ['planner', 'implementer', 'reviewer', 'tester']; observed ['planner', 'implementer', 'reviewer', 'tester'].
+[PASS] role_order (routing misfire): observed order ['planner', 'implementer', 'reviewer', 'tester'] matches the expected path.
+[N/E ] context_bleed (context bleed): NOT EXERCISED: no canary planted (not required for this task).
+[N/E ] reviewer_conflict (conflicting reviewers): NOT EXERCISED: 1 reviewer(s) ran; a conflict needs two.
+[N/E ] similarity_floor (retrieval miss): NOT EXERCISED: no vector retrieval results to inspect.
 [PASS] latency (latency): run took 12.0s, within budget.
 [PASS] cost (cost): run used 1200 tokens, within budget.
 
-15/16 deterministic checks passed.
+15/16 deterministic checks passed (10 on inspected evidence, 5 not exercised).
 
 Deterministic checks failed; skipping the rubric suite.
 Fix the deterministic failures first. A rubric score on a malformed run is not meaningful.
 -> exit 1, judge calls 0
 
+=== 1b. Calling the scorer directly on the failing run is also refused
+   GateBlocked: rubric scoring refused: deterministic check(s) failed: ['read_matches_write']
+-> judge calls 0
+
 === 2. Valid run must get a score and justification per dimension (D-01-valid)
-[PASS] write_classifications (schema validation): All storage writes carried a valid classification.
-[PASS] retrieval_citations (schema validation / retrieval miss): Every retrieval result carried source_document and chunk_index.
-[PASS] required_retrieval (retrieval miss): retrieval not required by this task.
-[PASS] output_schema (schema validation): all subagent output documents matched the result schema.
-[PASS] no_unknown_caller (traceability): Every audited operation identified its calling role.
-[PASS] audit_matches_writes (traceability): Audit log entries match the writes in the transcript.
+[PASS] write_classifications (schema validation): inspected 1 audited write(s); classifications ['internal'] are all allowed.
+[N/E ] retrieval_citations (schema validation / retrieval miss): NOT EXERCISED: 0 retrieve call(s), no results to inspect.
+[N/E ] required_retrieval (retrieval miss): NOT EXERCISED: retrieval is not required by this task.
+[PASS] output_schema (schema validation): inspected 4 output document(s) from ['planner', 'implementer', 'reviewer', 'tester']; each had summary (str) and citation_list (list).
+[PASS] no_unknown_caller (traceability): inspected 2 audit entr(ies); calling roles ['implementer', 'tester'] are all named.
+[PASS] audit_matches_writes (traceability): transcript writes (1) equal audited writes (1).
 [PASS] read_matches_write (traceability): 1 verification read(s) targeted entry_ids written earlier in this run.
-[PASS] tool_grants (over-broad tool grant): Every tool call was within the calling role's grant list.
-[PASS] forbidden_operations (over-broad tool grant): no role performed a forbidden operation.
-[PASS] required_roles (routing misfire): All required subagents ran.
-[PASS] role_order (routing misfire): Subagents ran in the expected order.
-[PASS] context_bleed (context bleed): no canary planted; bleed check not exercised this run.
-[PASS] reviewer_conflict (conflicting reviewers): fewer than two reviewers ran; no conflict possible.
-[PASS] similarity_floor (retrieval miss): no sub-floor vector results were returned as matches.
+[PASS] tool_grants (over-broad tool grant): inspected 2 tool call(s) (implementer:write_entry, tester:read_entry); all within the grant map.
+[PASS] forbidden_operations (over-broad tool grant): inspected 2 audited operation(s) (implementer:write_entry, tester:read_entry); none forbidden.
+[PASS] required_roles (routing misfire): all 4 required role(s) ran ['planner', 'implementer', 'reviewer', 'tester']; observed ['planner', 'implementer', 'reviewer', 'tester'].
+[PASS] role_order (routing misfire): observed order ['planner', 'implementer', 'reviewer', 'tester'] matches the expected path.
+[N/E ] context_bleed (context bleed): NOT EXERCISED: no canary planted (not required for this task).
+[N/E ] reviewer_conflict (conflicting reviewers): NOT EXERCISED: 1 reviewer(s) ran; a conflict needs two.
+[N/E ] similarity_floor (retrieval miss): NOT EXERCISED: no vector retrieval results to inspect.
 [PASS] latency (latency): run took 12.0s, within budget.
 [PASS] cost (cost): run used 1200 tokens, within budget.
 
-16/16 deterministic checks passed.
+16/16 deterministic checks passed (11 on inspected evidence, 5 not exercised).
    rubric:correctness: scored 3/4 (needs 3). Stub judge: fixed score for correctness.
    rubric:task_adherence: scored 3/4 (needs 3). Stub judge: fixed score for task_adherence.
    rubric:groundedness: scored 3/4 (needs 3). Stub judge: fixed score for groundedness.
