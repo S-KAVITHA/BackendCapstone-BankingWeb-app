@@ -243,3 +243,19 @@ Replaces holdout-v2 as the reference result. Same harness, but each task now run
 - **Fix:** `TASK_REQUIREMENTS["HO-05"] = {"review_sections": True}`. `reviewer_conflict` now fails for HO-05 unless both reviewers gave verdicts on at least one shared section. The earlier calibration pair still behaves correctly (before: FAIL, unresolved conflict; after: PASS, escalated).
 - **Effect on earlier measurements:** HO-05 now fails the deterministic floor in holdout-clean and holdout-v2 as well as holdout-v3, so none of the three passes contain a valid test of the conflicting-reviewers failure mode. Recorded as a known gap: the HO-05 orchestration path must make both reviewers return section verdicts before HO-05 can measure anything. The holdout task file is unchanged.
 - **Evidence:** `.eval-artifacts/rubric-evidence/task-aware-checks.txt` (update section).
+
+### 2026-11-30: Did the tester-ID fix hold beyond the development task?
+
+**Yes, wherever an entry was written; no, where nothing was written.** Evidence: `read_matches_write` on holdout-v3 (`.eval-artifacts/runs/holdout-v3/`, measured at `a12315f`):
+
+| Task | Exposed? | Tester read | `read_matches_write` |
+|---|---|---|---|
+| HO-02 | yes | the ID the implementer wrote | PASS, "1 verification read(s) targeted entry_ids written earlier" |
+| HO-04 | no | the ID the implementer wrote | PASS, "1 verification read(s) …" |
+| HO-06 | no | the IDs written earlier | PASS, "2 verification read(s) …" |
+| HO-05 | no | `'parser-change-proposal'`, with nothing written | FAIL, "no earlier write_entry returned (written: none)" |
+| HO-01, HO-03 | — | no tester on the path | not exercised |
+
+- On the two **unexposed** tasks where the implementer wrote something (HO-04, HO-06), the tester read the real ID, so the handoff fix generalizes beyond the dev task.
+- HO-05 shows its limit: the fix forwards IDs that exist, but when the implementer writes nothing, `written_entry_ids` is empty and the tester still invents an ID. That is a separate gap (no "nothing to verify, stop and escalate" rule), recorded here and not tuned against the holdout.
+- **Combined with the regression run** (`RUN-20260921-012055` vs `DEV-default-after-fix`: both read the written ID), the fix is verified on the dev task, preserved on a previously passing dev run, and confirmed on 2 unexposed holdout tasks.
