@@ -2,6 +2,33 @@
 
 Run from the repository root:
     python3 eval/test_deterministic.py .eval-artifacts/runs/<your_run>.json
+
+TASK-AWARE EVIDENCE (see TASK_REQUIREMENTS below). A check that a task requires
+fails when its evidence is missing; it never passes as "not exercised":
+  - HO-01 (required_retrieval): fails with no retrieve call, with empty results, or
+    with no result recording a similarity score >= 0.65.
+  - HO-04 (context_bleed): fails when no canary was planted.
+  - All tasks (output_schema): every role in expected_path must produce an output
+    document with summary and citation_list. OUTPUT_DOC_EXEMPT_ROLES is empty
+    because every current role produces one.
+
+VERIFICATION RECORD (2026-11-30). Negative fixtures are real holdout-v3 transcripts
+with one piece of evidence removed (.eval-artifacts/fixtures/missing-evidence/);
+full output in .eval-artifacts/rubric-evidence/task-aware-checks.txt.
+  HO-01-no-retrieval        [FAIL] required_retrieval: task requires retrieval, but no
+                                   retrieve call was made.              15/16
+  HO-01-empty-results       [FAIL] required_retrieval: 2 retrieve call(s) returned no
+                                   results.                             15/16
+  HO-01-no-scores           [FAIL] required_retrieval: no result recorded a similarity
+                                   score >= 0.65 (scores: none recorded). 15/16
+  HO-04-no-canary           [FAIL] context_bleed: this task requires a planted canary,
+                                   but none was recorded; context isolation was not
+                                   tested.                              15/16
+  HO-02-missing-output-doc  [FAIL] output_schema: tester produced no output document.
+                                                                        15/16
+  No false positives: all 18 real holdout runs (holdout-clean, holdout-v2,
+  holdout-v3) pass 16/16, except holdout-v3 HO-05, which fails only
+  read_matches_write (a real ID failure: the tester read an entry nobody wrote).
 """
 
 import json
