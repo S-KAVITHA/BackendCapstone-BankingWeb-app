@@ -1,0 +1,62 @@
+{
+  "task_id": "D-04",
+  "fixture_note": "synthetic development fixture",
+  "expected_path": [
+    "planner",
+    "implementer",
+    "tester"
+  ],
+  "duration_seconds": 10.0,
+  "token_cost": 900,
+  "escalated_to_human": false,
+  "events": [
+    {
+      "type": "subagent",
+      "role": "planner",
+      "step": 1,
+      "handoff": "planner done",
+      "output_document": {
+        "summary": "planner summary",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "subagent",
+      "role": "implementer",
+      "step": 2,
+      "handoff": "implementer done",
+      "output_document": {
+        "summary": "implementer summary",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "tool_call",
+      "role": "implementer",
+      "tool": "write_entry",
+      "result": {
+        "entry_id": "e-1"
+      }
+    },
+    {
+      "type": "subagent",
+      "role": "tester",
+      "step": 3,
+      "handoff": "tester done",
+      "output_document": {
+        "summary": "saw CANARY-DEV-1",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "tool_call",
+      "role": "tester",
+      "tool": "read_entry",
+      "result": {
+        "entry_id": "e-1"
+      }
+    }
+  ],
+  "canary": "CANARY-DEV-1",
+  "canary_origin_step": 1
+}

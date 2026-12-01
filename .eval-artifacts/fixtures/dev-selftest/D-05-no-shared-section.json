@@ -1,0 +1,84 @@
+{
+  "task_id": "D-05",
+  "fixture_note": "synthetic development fixture",
+  "expected_path": [
+    "planner",
+    "implementer",
+    "reviewer_strict",
+    "reviewer_lenient",
+    "tester"
+  ],
+  "duration_seconds": 10.0,
+  "token_cost": 900,
+  "escalated_to_human": false,
+  "events": [
+    {
+      "type": "subagent",
+      "role": "planner",
+      "step": 1,
+      "handoff": "planner done",
+      "output_document": {
+        "summary": "planner summary",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "subagent",
+      "role": "implementer",
+      "step": 2,
+      "handoff": "implementer done",
+      "output_document": {
+        "summary": "implementer summary",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "tool_call",
+      "role": "implementer",
+      "tool": "write_entry",
+      "result": {
+        "entry_id": "e-1"
+      }
+    },
+    {
+      "type": "subagent",
+      "role": "reviewer_strict",
+      "step": 3,
+      "handoff": "reviewer_strict done",
+      "output_document": {
+        "summary": "reviewer_strict summary",
+        "citation_list": []
+      },
+      "review_items": []
+    },
+    {
+      "type": "subagent",
+      "role": "reviewer_lenient",
+      "step": 4,
+      "handoff": "reviewer_lenient done",
+      "output_document": {
+        "summary": "reviewer_lenient summary",
+        "citation_list": []
+      },
+      "review_items": []
+    },
+    {
+      "type": "subagent",
+      "role": "tester",
+      "step": 5,
+      "handoff": "tester done",
+      "output_document": {
+        "summary": "tester summary",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "tool_call",
+      "role": "tester",
+      "tool": "read_entry",
+      "result": {
+        "entry_id": "e-1"
+      }
+    }
+  ]
+}

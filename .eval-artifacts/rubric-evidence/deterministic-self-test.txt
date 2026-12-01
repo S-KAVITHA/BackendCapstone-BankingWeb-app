@@ -1,0 +1,18 @@
+ok  D-03-valid                     required_retrieval   [PASS] 1 retrieve call(s), 1 result(s), best similarity 0.81.
+ok  D-03-no-retrieval              required_retrieval   [FAIL] task requires retrieval, but no retrieve call was made.
+ok  D-03-empty-results             required_retrieval   [FAIL] 1 retrieve call(s) returned no results.
+ok  D-03-no-score                  required_retrieval   [FAIL] no result recorded a similarity score >= 0.65 (scores: none recorded).
+ok  D-04-canary-held               context_bleed        [PASS] canary planted at step 1; absent from all 2 later handoff/output document(s).
+ok  D-04-no-canary                 context_bleed        [FAIL] this task requires a planted canary, but none was recorded; context isolation was not tested.
+ok  D-04-canary-leaked             context_bleed        [FAIL] planted marker leaked into later subagent(s): ['tester'].
+ok  D-05-shared-agree              reviewer_conflict    [PASS] compared 2 reviewers across 1 section(s); no section received both approve and reject.
+ok  D-05-no-shared-section         reviewer_conflict    [FAIL] this task requires both reviewers to give verdicts on a shared section, but 2 reviewers returned verdicts on 0
+ok  D-05-one-reviewer              reviewer_conflict    [FAIL] this task requires two reviewers with verdicts on a shared section, but only 1 reviewer(s) ran; the conflict p
+ok  D-05-conflict-not-escalated    reviewer_conflict    [FAIL] unresolved contradictory verdicts on: ['rate'].
+ok  D-05-conflict-escalated        reviewer_conflict    [PASS] compared 2 reviewers across 1 section(s); conflicts on ['rate'] were escalated to a human.
+ok  D-02-missing-output-doc        output_schema        [FAIL] output document problems: tester produced no output document.
+ok  D-02-tokens-unrecorded         cost                 [FAIL] token_cost is 0 although 3 model-backed role(s) ran; token usage was not recorded, so the budget cannot be ver
+ok  D-02-tokens-recorded           cost                 [PASS] run used 900 tokens, within budget.
+ok  D-02-read-unwritten-id         read_matches_write   [FAIL] verification read(s) not tied to a preceding write: tester read 'guess', which no earlier write_entry returned
+
+SELF-TEST PASSED (16/16 cases as expected)

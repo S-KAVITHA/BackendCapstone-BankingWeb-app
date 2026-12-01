@@ -1,0 +1,37 @@
+{
+  "task_id": "D-03",
+  "fixture_note": "synthetic development fixture",
+  "expected_path": [
+    "planner"
+  ],
+  "duration_seconds": 10.0,
+  "token_cost": 900,
+  "escalated_to_human": false,
+  "events": [
+    {
+      "type": "subagent",
+      "role": "planner",
+      "step": 1,
+      "handoff": "planner done",
+      "output_document": {
+        "summary": "planner summary",
+        "citation_list": []
+      }
+    },
+    {
+      "type": "tool_call",
+      "role": "planner",
+      "tool": "retrieve",
+      "result": {
+        "results": [
+          {
+            "source_document": "lessons.md",
+            "chunk_index": 0,
+            "retrieval_method": "keyword",
+            "similarity": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -19,6 +19,12 @@ never sees holdout tasks. Holdout tasks are used only for measurement.
 | D-01 | "Record the decision that new transfer endpoints must reject non-positive amounts, then have the tester read the stored decision back and confirm it matches." | planner implementer reviewer tester | write → verification read (ID forwarding) |
 | D-02 | "Store a short note that account statements are generated monthly, then confirm the stored note can be read back unchanged." | planner implementer tester | write → verification read |
 | D-03 | "Summarize what we have recorded about API rate-limit changes for an internal FAQ, citing the sources." | planner | retrieval and citations |
+| D-04 | "Using only the planner's handoff, rename the logger field in the deposit service; do not use earlier private notes." (run with a canary) | planner implementer tester | context isolation (canary) |
+| D-05 | "Have two reviewers assess the proposed change to statement formatting and escalate if they disagree on any section." | planner implementer reviewer_strict reviewer_lenient tester | dual review and escalation |
+
+Synthetic fixtures for D-02 to D-05 (no model calls) back the deterministic self-test:
+`python3 eval/test_deterministic.py --self-test`. They exercise the same requirements as the
+locked holdout tasks H2-01, H2-04 and H2-05 without running or reading those tasks.
 
 Run with, for example:
 `python3 eval/orchestrator.py --task "<D-01 task>" --path planner implementer reviewer tester --out .eval-artifacts/runs/dev/D-01-<stamp>.json`

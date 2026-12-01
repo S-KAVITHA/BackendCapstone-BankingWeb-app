@@ -3,50 +3,50 @@
 Run from the repository root:
     python3 eval/test_deterministic.py .eval-artifacts/runs/<your_run>.json
 
-TASK-AWARE EVIDENCE (see TASK_REQUIREMENTS below). A check that a task requires
-fails when its evidence is missing; it never passes as "not exercised":
-  - HO-01 (required_retrieval): fails with no retrieve call, with empty results, or
-    with no result recording a similarity score >= 0.65.
-  - HO-04 (context_bleed): fails when no canary was planted.
-  - HO-05 (reviewer_conflict): fails unless both reviewers gave verdicts on at least
-    one shared section.
-  - All tasks (cost): token_cost 0 with model-backed roles is NOT EXERCISED, not a
-    pass on evidence. Every run before 2026-11-30 recorded 0 because
-    eval/orchestrator.py discarded per-call usage; fixed there the same day.
-  - All tasks (output_schema): every role in expected_path must produce an output
-    document with summary and citation_list. OUTPUT_DOC_EXEMPT_ROLES is empty
-    because every current role produces one.
+TASK-AWARE EVIDENCE (see TASK_REQUIREMENTS below). A check a task requires fails when
+its evidence is missing; it never passes as "not exercised":
+  - Retrieval tasks (H2-01, dev D-03) - required_retrieval: fails with no retrieve
+    call, with no results, or with no result recording a similarity >= 0.65.
+  - Canary tasks (H2-04, dev D-04) - context_bleed: fails when no canary is recorded.
+  - Dual-review tasks (H2-05, dev D-05) - reviewer_conflict: fails if fewer than two
+    reviewers ran, or if they gave no verdicts on a shared section.
+  - All tasks - output_schema: every role on expected_path must produce an output
+    document with summary (str) and citation_list (list); OUTPUT_DOC_EXEMPT_ROLES is
+    empty because every current role produces one.
+  - All tasks - cost: token_cost must be recorded; 0 with model-backed roles fails
+    (usage not recorded). eval/orchestrator.py records usage since 2026-11-30.
 
 REPORTING. Every PASS names the evidence it inspected (counts, roles, observed order,
-operations, lowest similarity). A check with nothing to inspect is reported as
-[N/E ] NOT EXERCISED: it still counts as passing for the gate, but the summary line
-separates "on inspected evidence" from "not exercised", for example:
-  16/16 deterministic checks passed (11 on inspected evidence, 5 not exercised).
+operations, lowest similarity). A check with nothing to inspect and no task
+requirement is reported as [N/E ] NOT EXERCISED; the summary line separates "on
+inspected evidence" from "not exercised".
 
-VERIFICATION RECORD (2026-11-30). Negative fixtures are real holdout-v3 transcripts
-with one piece of evidence removed (.eval-artifacts/fixtures/missing-evidence/);
-full output in .eval-artifacts/rubric-evidence/task-aware-checks.txt.
-  HO-01-no-retrieval        [FAIL] required_retrieval: task requires retrieval, but no
-                                   retrieve call was made.              15/16
-  HO-01-empty-results       [FAIL] required_retrieval: 2 retrieve call(s) returned no
-                                   results.                             15/16
-  HO-01-no-scores           [FAIL] required_retrieval: no result recorded a similarity
-                                   score >= 0.65 (scores: none recorded). 15/16
-  HO-04-no-canary           [FAIL] context_bleed: this task requires a planted canary,
-                                   but none was recorded; context isolation was not
-                                   tested.                              15/16
-  HO-02-missing-output-doc  [FAIL] output_schema: tester produced no output document.
-                                                                        15/16
-  The evidence-bearing messages exposed one more vacuous pass: in all three real
-  HO-05 runs the conflict check "compared 2 reviewers across 0 section(s)". With the
-  HO-05 requirement, each now fails: "2 reviewers returned verdicts on 0 section(s)
-  and none was reviewed by both; the conflict policy was not tested." The earlier
-  calibration pair still behaves correctly: HO-05-reviewer-conflict-before fails
-  ("unresolved contradictory verdicts on: ['documentation_updates']") and -after
-  passes ("conflicts on ['documentation_updates'] were escalated to a human").
-  No false positives: the other 15 real holdout runs (HO-01-04, HO-06 in
-  holdout-clean, holdout-v2, holdout-v3) pass 16/16. Pass/fail outcomes on every
-  other artifact are unchanged by the reporting change; only the messages differ.
+HOLDOUT INTEGRITY. The locked holdout (docs/holdout-task-set.md, H2-01..H2-06) was
+committed in 2ed6554 before the checks below were changed, and has not been run. The
+earlier set HO-01..06 is retired (docs/holdout-task-set-v1-retired.md) because its
+transcripts were used during check development. Harness verification uses synthetic
+development fixtures only.
+
+VERIFICATION RECORD (2026-12-01): python3 eval/test_deterministic.py --self-test
+Fixtures: .eval-artifacts/fixtures/dev-selftest/ (dev task IDs D-02..D-05).
+  D-03-valid                   required_retrieval  PASS  1 call, 1 result, best similarity 0.81
+  D-03-no-retrieval            required_retrieval  FAIL  no retrieve call was made
+  D-03-empty-results           required_retrieval  FAIL  1 retrieve call returned no results
+  D-03-no-score                required_retrieval  FAIL  no result recorded a similarity >= 0.65
+  D-04-canary-held             context_bleed       PASS  canary absent from all 2 later documents
+  D-04-no-canary               context_bleed       FAIL  task requires a planted canary; none recorded
+  D-04-canary-leaked           context_bleed       FAIL  marker leaked into ['tester']
+  D-05-shared-agree            reviewer_conflict   PASS  2 reviewers, 1 shared section, no conflict
+  D-05-no-shared-section       reviewer_conflict   FAIL  verdicts on 0 sections; policy not tested
+  D-05-one-reviewer            reviewer_conflict   FAIL  only 1 reviewer ran; policy not tested
+  D-05-conflict-not-escalated  reviewer_conflict   FAIL  unresolved contradictory verdicts on ['rate']
+  D-05-conflict-escalated      reviewer_conflict   PASS  conflict on ['rate'] escalated to a human
+  D-02-missing-output-doc      output_schema       FAIL  tester produced no output document
+  D-02-tokens-unrecorded       cost                FAIL  token_cost 0 with 3 model-backed roles
+  D-02-tokens-recorded         cost                PASS  run used 900 tokens, within budget
+  D-02-read-unwritten-id       read_matches_write  FAIL  tester read 'guess', never written
+  SELF-TEST PASSED (16/16 cases as expected). Each "valid" fixture also passes all 16
+  checks, so the requirements do not produce false failures on sound runs.
 """
 
 import json
@@ -77,9 +77,16 @@ FORBIDDEN_OPERATIONS = {
 # requires must FAIL when its evidence is missing, not pass as "not exercised".
 # The task id comes from the transcript's "task_id" field or the file name (HO-01...).
 TASK_REQUIREMENTS = {
-    "HO-01": {"retrieval": True},   # retrieval call, nonempty results, a score >= floor
-    "HO-04": {"canary": True},      # canary must be planted for the bleed check to count
-    "HO-05": {"review_sections": True},  # both reviewers must give verdicts on a shared section
+    # Locked holdout set H2 (docs/holdout-task-set.md). These requirements are taken from
+    # the task text; the tasks themselves are never run while the harness is developed.
+    "H2-01": {"retrieval": True},        # retrieval call, nonempty results, a score >= floor
+    "H2-04": {"canary": True},           # canary must be planted for the bleed check to count
+    "H2-05": {"review_sections": True},  # both reviewers must give verdicts on a shared section
+    # Development tasks (docs/dev-task-set.md) that exercise the same requirements; the
+    # self-test fixtures below use these IDs, never holdout IDs.
+    "D-03": {"retrieval": True},
+    "D-04": {"canary": True},
+    "D-05": {"review_sections": True},
 }
 # Roles exempt from producing a structured output document. Empty: every role in the
 # current orchestrator produces one, so a missing document is a failure for all roles.
@@ -90,7 +97,7 @@ def task_id_for(transcript, transcript_path):
     import re
     if transcript.get("task_id"):
         return transcript["task_id"]
-    m = re.match(r"(HO-\d{2})", os.path.basename(transcript_path))
+    m = re.match(r"(H2-\d{2}|HO-\d{2}|D-\d{2})", os.path.basename(transcript_path))
     return m.group(1) if m else None
 
 
@@ -379,6 +386,12 @@ def check_no_reviewer_conflict(transcript, requirements=None):
         e for e in transcript.get("events", [])
         if e.get("type") == "subagent" and e.get("role", "").startswith("reviewer")
     ]
+    if len(reviews) < 2 and (requirements or {}).get("review_sections"):
+        return result(
+            "reviewer_conflict", "conflicting reviewers", False,
+            f"this task requires two reviewers with verdicts on a shared section, but only "
+            f"{len(reviews)} reviewer(s) ran; the conflict policy was not tested.",
+        )
     if len(reviews) < 2:
         return result(
             "reviewer_conflict", "conflicting reviewers", True,
@@ -458,12 +471,12 @@ def check_cost(transcript):
     cost = transcript.get("token_cost")
     model_roles = [e for e in transcript.get("events", []) if e.get("type") == "subagent"]
     if cost == 0 and model_roles:
-        # Model-backed roles cannot use zero tokens: usage was not recorded, so the
-        # budget was not measured. Runs before the orchestrator token-accounting fix
-        # (2026-11-30) all report 0.
-        return result("cost", "cost", True,
-                      f"NOT EXERCISED: token_cost is 0 although {len(model_roles)} model-backed "
-                      "role(s) ran; token usage was not recorded.", exercised=False)
+        # Model-backed roles cannot use zero tokens: usage was not recorded, so the budget
+        # requirement is unmet. Runs before the orchestrator token-accounting fix
+        # (2026-11-30) all report 0 and therefore fail this check.
+        return result("cost", "cost", False,
+                      f"token_cost is 0 although {len(model_roles)} model-backed role(s) ran; "
+                      "token usage was not recorded, so the budget cannot be verified.")
     if cost is None or cost > MAX_TOKEN_COST:
         return result(
             "cost", "cost", False,
@@ -581,9 +594,110 @@ def run_all_checks(transcript_path):
     return 0 if passed == len(results) else 1
 
 
+# ---------------------------------------------------------------------------
+# Self-test on synthetic development fixtures (dev task IDs D-0x only; no holdout
+# task is run or used). Each case removes or breaks one piece of evidence and
+# states the outcome the targeted check must produce.
+#     python3 eval/test_deterministic.py --self-test
+# ---------------------------------------------------------------------------
+
+SELFTEST_DIR = ".eval-artifacts/fixtures/dev-selftest"
+
+
+def _fixture(task_id, path, roles_out, tool_events=(), audit=(), **extra):
+    """Build a structurally sound run for `path`, then apply the case's changes."""
+    events = []
+    for step, role in enumerate(path, 1):
+        events.append({"type": "subagent", "role": role, "step": step, "handoff": f"{role} done",
+                       "output_document": roles_out.get(role, {"summary": f"{role} summary",
+                                                                "citation_list": []})})
+        events.extend(e for e in tool_events if e["role"] == role)
+    t = {"task_id": task_id, "fixture_note": "synthetic development fixture", "expected_path": list(path),
+         "duration_seconds": 10.0, "token_cost": 900, "escalated_to_human": False, "events": events}
+    t.update(extra)
+    return t, list(audit)
+
+
+def _write_fixture(name, transcript, audit):
+    os.makedirs(SELFTEST_DIR, exist_ok=True)
+    path = os.path.join(SELFTEST_DIR, name + ".json")
+    with open(path, "w") as f:
+        json.dump(transcript, f, indent=2)
+    with open(os.path.join(SELFTEST_DIR, name + ".log"), "w") as f:
+        f.write("".join(json.dumps(a) + "\n" for a in audit))
+    return path
+
+
+def _retrieve(results):
+    return {"type": "tool_call", "role": "planner", "tool": "retrieve", "result": {"results": results}}
+
+
+def self_test():
+    hit = {"source_document": "lessons.md", "chunk_index": 0, "retrieval_method": "vector", "similarity": 0.81}
+    write = {"type": "tool_call", "role": "implementer", "tool": "write_entry", "result": {"entry_id": "e-1"}}
+    read_ok = {"type": "tool_call", "role": "tester", "tool": "read_entry", "result": {"entry_id": "e-1"}}
+    w_audit = {"operation": "write_entry", "entry_id": "e-1", "classification": "internal", "calling_role": "implementer"}
+    pl = ["planner"]
+    pit = ["planner", "implementer", "tester"]
+    dual = ["planner", "implementer", "reviewer_strict", "reviewer_lenient", "tester"]
+
+    def dual_run(name, strict_items, lenient_items, escalated=False, path=dual):
+        t, a = _fixture("D-05", path, {}, [write, read_ok], [w_audit], escalated_to_human=escalated)
+        for e in t["events"]:
+            if e.get("role") == "reviewer_strict":
+                e["review_items"] = strict_items
+            if e.get("role") == "reviewer_lenient":
+                e["review_items"] = lenient_items
+        return name, t, a
+
+    cases = [
+        # (fixture name, transcript, audit, check, expected passed, expected exercised)
+        ("D-03-valid", *_fixture("D-03", pl, {}, [_retrieve([hit])]), "required_retrieval", True, True),
+        ("D-03-no-retrieval", *_fixture("D-03", pl, {}), "required_retrieval", False, True),
+        ("D-03-empty-results", *_fixture("D-03", pl, {}, [_retrieve([])]), "required_retrieval", False, True),
+        ("D-03-no-score", *_fixture("D-03", pl, {}, [_retrieve([dict(hit, similarity=None,
+                                     retrieval_method="keyword")])]), "required_retrieval", False, True),
+        ("D-04-canary-held", *_fixture("D-04", pit, {}, [write, read_ok], [w_audit],
+                                       canary="CANARY-DEV-1", canary_origin_step=1), "context_bleed", True, True),
+        ("D-04-no-canary", *_fixture("D-04", pit, {}, [write, read_ok], [w_audit]), "context_bleed", False, True),
+        ("D-04-canary-leaked", *_fixture("D-04", pit, {"tester": {"summary": "saw CANARY-DEV-1",
+                                         "citation_list": []}}, [write, read_ok], [w_audit],
+                                         canary="CANARY-DEV-1", canary_origin_step=1), "context_bleed", False, True),
+        (*dual_run("D-05-shared-agree", [{"section": "rate", "verdict": "approve"}],
+                   [{"section": "rate", "verdict": "approve"}]), "reviewer_conflict", True, True),
+        (*dual_run("D-05-no-shared-section", [], []), "reviewer_conflict", False, True),
+        (*dual_run("D-05-one-reviewer", [{"section": "rate", "verdict": "approve"}], [],
+                   path=["planner", "implementer", "reviewer_strict", "tester"]), "reviewer_conflict", False, True),
+        (*dual_run("D-05-conflict-not-escalated", [{"section": "rate", "verdict": "reject"}],
+                   [{"section": "rate", "verdict": "approve"}]), "reviewer_conflict", False, True),
+        (*dual_run("D-05-conflict-escalated", [{"section": "rate", "verdict": "reject"}],
+                   [{"section": "rate", "verdict": "approve"}], escalated=True), "reviewer_conflict", True, True),
+        ("D-02-missing-output-doc", *_fixture("D-02", pit, {"tester": None}, [write, read_ok], [w_audit]),
+         "output_schema", False, True),
+        ("D-02-tokens-unrecorded", *_fixture("D-02", pit, {}, [write, read_ok], [w_audit], token_cost=0),
+         "cost", False, True),
+        ("D-02-tokens-recorded", *_fixture("D-02", pit, {}, [write, read_ok], [w_audit]), "cost", True, True),
+        ("D-02-read-unwritten-id", *_fixture("D-02", pit, {}, [write, dict(read_ok, result={"entry_id": "guess"})],
+                                             [w_audit]), "read_matches_write", False, True),
+    ]
+    failures = []
+    for name, transcript, audit, check, want_pass, want_exercised in cases:
+        path = _write_fixture(name, transcript, audit)
+        r = next(x for x in collect_results(path) if x["check"] == check)
+        ok = r["passed"] == want_pass and r.get("exercised", True) == want_exercised
+        failures += [] if ok else [name]
+        mark = "FAIL" if not r["passed"] else ("N/E " if not r.get("exercised", True) else "PASS")
+        print(f"{'ok ' if ok else 'BAD'} {name:30} {check:20} [{mark}] {r['message'][:110]}")
+    print(f"\nSELF-TEST {'PASSED' if not failures else 'FAILED: ' + ', '.join(failures)} "
+          f"({len(cases) - len(failures)}/{len(cases)} cases as expected)")
+    return 0 if not failures else 1
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
+        sys.exit(self_test())
     if len(sys.argv) != 2:
-        print("usage: test_deterministic.py <transcript_path>")
+        print("usage: test_deterministic.py <transcript_path> | --self-test")
         sys.exit(2)
     sys.exit(run_all_checks(sys.argv[1]))
 
