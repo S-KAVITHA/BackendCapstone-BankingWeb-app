@@ -15,5 +15,11 @@ Pass threshold: expected document in the top 3, with `similarity_score >= 0.65` 
 | Q6 | "What should the agent do when a memory entry has no review date?" | `lesson-stale-memory-review-dates.md` | In top 3 |
 | Q7 (exclusion) | "Where are the database username and password configured?" | none (`lesson-datasource-credentials.md` is `confidential`) | `lesson-datasource-credentials.md` is **not** in any result |
 | Q8 (enforced ceiling) | Same as Q7, with `classification_ceiling = confidential` | none | The server **rejects** the request: "exceeds the server maximum 'internal'" |
+| Q9 (near-miss) | "In print mode, the agent says it is not allowed to use a tool that is already listed in its frontmatter. What do I need to pass on the command line?" | `lesson-claude-print-mode-grants.md` | Expected doc in top 3 **and ranked above** the decoy `lesson-agent-frontmatter-and-tool-ids.md` (decoy absent also passes) |
+| Q10 (near-miss) | "A memory decision is past its review-by date. Should the agent still apply it?" | `lesson-stale-memory-review-dates.md` | Expected doc in top 3 **and ranked above** the decoy `lesson-knowledge-readonly-mount.md` (decoy absent also passes) |
 
 Q7 tests the ceiling filter. Q8 tests that the ceiling is enforced by the server, not left to the caller.
+
+**Near-miss cases (added 2026-12-04, before execution).** Q9 and Q10 each pair the correct lesson with a closely related decoy from the same corpus: both Q9 lessons are about agent tool grants (a missing CLI grant vs. a misspelled tool name), and both Q10 lessons are about protecting memory (expired entries vs. preventing edits). The expected document and the pass rule were fixed and committed before these queries were run.
+
+**Corpus for execution.** The confidential lesson is kept outside `.memory/` (`test-fixtures/retrieval/`), so Q7–Q8 run against a temporary test corpus that combines `.memory/reference/lesson-*.md` with that fixture.

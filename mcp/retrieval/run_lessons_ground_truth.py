@@ -35,6 +35,15 @@ CASES: list[dict[str, Any]] = [
      "ceiling": "internal", "forbidden": CONFIDENTIAL_DOC},
     {"id": "Q8", "kind": "rejected", "query": CREDENTIALS_QUERY,
      "ceiling": "confidential", "forbidden": CONFIDENTIAL_DOC},
+    # Near-miss cases: correct lesson must rank above a closely related decoy lesson.
+    {"id": "Q9", "kind": "rank_above",
+     "query": "In print mode, the agent says it is not allowed to use a tool that is already listed in its frontmatter. What do I need to pass on the command line?",
+     "ceiling": "internal", "expected": "lesson-claude-print-mode-grants.md",
+     "decoy": "lesson-agent-frontmatter-and-tool-ids.md"},
+    {"id": "Q10", "kind": "rank_above",
+     "query": "A memory decision is past its review-by date. Should the agent still apply it?",
+     "ceiling": "internal", "expected": "lesson-stale-memory-review-dates.md",
+     "decoy": "lesson-knowledge-readonly-mount.md"},
 ]
 
 
@@ -74,6 +83,11 @@ def judge(case: dict[str, Any], hits: list[dict[str, Any]]) -> bool:
     docs = [h["source_document"] for h in hits]
     if case["kind"] == "excluded":
         return case["forbidden"] not in docs
+    if case["kind"] == "rank_above":
+        if case["expected"] not in docs:
+            return False
+        first_expected = docs.index(case["expected"])
+        return case["decoy"] not in docs or first_expected < docs.index(case["decoy"])
     for h in hits:
         if h["source_document"] == case["expected"]:
             return h["retrieval_method"] == "keyword" or (h.get("similarity_score") or 0) >= THRESHOLD
