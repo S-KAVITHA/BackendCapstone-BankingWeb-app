@@ -3,8 +3,10 @@ package com.example.demo.service;
 import com.example.demo.model.*;
 import com.example.demo.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -109,23 +111,35 @@ public class CustomerService {
 	}
 
 	public FundsTransfer transferFunds(FundsTransfer fundstransfer) {
+		// Validate the amount before any repository call or mutation
+		if (fundstransfer.getAmount() <= 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transfer amount must be greater than zero");
+		}
+
+		// Load both accounts first; nothing is changed until both exist
+		Optional<Account> fetchFAcct = accountRepository.findById(fundstransfer.getFromAcctNo());
+		if (!fetchFAcct.isPresent()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+					"Source account not found: " + fundstransfer.getFromAcctNo());
+		}
+		Optional<Account> fetchTAcct = accountRepository.findById(fundstransfer.getToAcctNo());
+		if (!fetchTAcct.isPresent()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+					"Target account not found: " + fundstransfer.getToAcctNo());
+		}
+
+		Account fromAcct = fetchFAcct.get();
+		Account toAcct = fetchTAcct.get();
+
 		fundstransfer.setCreatedDate(LocalDate.now());
 
 		// Process Debit from source
-		Optional<Account> fetchFAcct = accountRepository.findById(fundstransfer.getFromAcctNo());
-		if (fetchFAcct.isPresent()) {
-			Account fromAcct = fetchFAcct.get();
-			fromAcct.setBalance(fromAcct.getBalance() - fundstransfer.getAmount());
-			accountRepository.save(fromAcct);
-		}
+		fromAcct.setBalance(fromAcct.getBalance() - fundstransfer.getAmount());
+		accountRepository.save(fromAcct);
 
 		// Process Credit to target
-		Optional<Account> fetchTAcct = accountRepository.findById(fundstransfer.getToAcctNo());
-		if (fetchTAcct.isPresent()) {
-			Account toAcct = fetchTAcct.get();
-			toAcct.setBalance(toAcct.getBalance() + fundstransfer.getAmount());
-			accountRepository.save(toAcct);
-		}
+		toAcct.setBalance(toAcct.getBalance() + fundstransfer.getAmount());
+		accountRepository.save(toAcct);
 
 		return transferRepository.save(fundstransfer);
 	}
