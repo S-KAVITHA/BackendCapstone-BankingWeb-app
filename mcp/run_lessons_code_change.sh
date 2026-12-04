@@ -13,6 +13,15 @@ FILE=src/main/java/com/example/demo/service/CustomerService.java
 CRITERIA="Acceptance criteria: (a) both the source and the target account are loaded before any balance changes; (b) a missing source or target account, or an amount <= 0, raises an exception, changes no balance and saves no transfer record; (c) only the transferFunds method changes; (d) the code stays Java 8 compatible."
 TMP=$(mktemp -d)
 
+# ---- preflight: stop before writing anything if the environment is not ready ----
+command -v claude >/dev/null || { echo "STOP: claude is not installed in this container (npm install -g @anthropic-ai/claude-code)"; exit 1; }
+echo "Reply with OK." | claude -p 2>&1 | grep -q OK || { echo "STOP: claude -p does not answer (log in with: claude, then /login)"; exit 1; }
+for srv in retrieval storage coursetools; do
+  claude mcp list 2>&1 | grep -E "^$srv:" | grep -q "Connected" || { echo "STOP: MCP server '$srv' is not connected"; exit 1; }
+done
+git -c safe.directory=/workspace diff --quiet -- "$FILE" || { echo "STOP: $FILE already has uncommitted changes"; exit 1; }
+AUDIT_LINES_BEFORE=$(wc -l < /memory/storage-audit.log)
+
 {
   echo "# Run 035: real code change through the Lessons Learned workflow"
   echo
@@ -52,7 +61,8 @@ echo "## Code diff produced by the implementer" >> "$OUT"; echo '```diff' >> "$O
 git -c safe.directory=/workspace diff -- "$FILE" | tee "$TMP/diff.txt" >> "$OUT"
 echo '```' >> "$OUT"
 echo "## Audit entry for the implementer's write" >> "$OUT"; echo '```' >> "$OUT"
-grep '"project_id": "proj-lessons"' /memory/storage-audit.log | tail -1 | tee "$TMP/audit.txt" >> "$OUT"
+tail -n +$((AUDIT_LINES_BEFORE + 1)) /memory/storage-audit.log | grep '"project_id": "proj-lessons"' | grep '"operation": "write_entry"' | tail -1 | tee "$TMP/audit.txt" >> "$OUT"
+[ -s "$TMP/audit.txt" ] || echo "(no write_entry was recorded during this run)" >> "$OUT"
 echo '```' >> "$OUT"
 ID=$(python3 -c "import json,sys; print(json.loads(open(sys.argv[1]).read() or '{}').get('entry_id',''))" "$TMP/audit.txt" 2>/dev/null)
 
@@ -77,7 +87,7 @@ echo '```' >> "$OUT"
 
 # ---- 4. build check ----
 echo "## Build check" >> "$OUT"; echo '```' >> "$OUT"
-if command -v mvn >/dev/null; then mvn -q -o -DskipTests compile >> "$OUT" 2>&1 && echo "mvn compile: OK" >> "$OUT" || echo "mvn compile: FAILED (see above)" >> "$OUT"
+if command -v mvn >/dev/null; then mvn -o -DskipTests compile 2>&1 | tail -25 >> "$OUT"; [ ${PIPESTATUS[0]} -eq 0 ] && echo "mvn compile: OK" >> "$OUT" || echo "mvn compile: FAILED (last lines above)" >> "$OUT"
 else echo "mvn not available in this container; compile check not run here" >> "$OUT"; fi
 echo '```' >> "$OUT"
 echo "- Finished (UTC): $(date -u +%FT%TZ)" >> "$OUT"
