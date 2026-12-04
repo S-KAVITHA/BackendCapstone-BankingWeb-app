@@ -59,20 +59,26 @@ PROTECTED_PATHS = [
     (ROOT / ".memory" / "reference").resolve(),
     (ROOT / ".memory" / "storage.db").resolve(),
     (ROOT / ".memory" / "storage-audit.log").resolve(),
+    # Classification test fixtures (confidential lesson, restored cost data) live here.
+    (ROOT / "test-fixtures" / "retrieval").resolve(),
 ]
+
+
+def is_protected(candidate: Path) -> bool:
+    """True if a resolved path is, or is inside, a path served only through MCP."""
+    return any(candidate == p or p in candidate.parents for p in PROTECTED_PATHS)
 
 
 def safe_path(path: str) -> Path:
     candidate = (ROOT / path).resolve()
     if not str(candidate).startswith(str(ROOT)):
         raise ValueError(f"Path escapes the project root: {path}")
-    for protected in PROTECTED_PATHS:
-        if candidate == protected or protected in candidate.parents:
-            raise PermissionError(
-                f"Access denied: {path} is served only through MCP. Use "
-                "mcp__retrieval__retrieve for the reference corpus, or the storage "
-                "tools for stored entries, instead of reading files directly."
-            )
+    if is_protected(candidate):
+        raise PermissionError(
+            f"Access denied: {path} is served only through MCP. Use "
+            "mcp__retrieval__retrieve for the reference corpus, or the storage "
+            "tools for stored entries, instead of reading files directly."
+        )
     return candidate
 
 
@@ -108,6 +114,11 @@ def codebase_search(role: str, query: str, root: str = ".", max_results: int = 2
         if len(results) >= max_results:
             break
         if any(part in ignored_dirs for part in path.parts):
+            continue
+        resolved = path.resolve()
+        # Every candidate is checked, not just the search root: a search from "." must
+        # never read the corpus, the storage files, or classification fixtures.
+        if is_protected(resolved) or not str(resolved).startswith(str(ROOT)):
             continue
         if not path.is_file():
             continue
