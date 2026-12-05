@@ -21,6 +21,20 @@ Measured output, not expected values. Source: `docs/transcripts/run-032-ground-t
 
 **8/8 passed.** **Calibration finding:** Q1 and Q2 passed only through the keyword fallback; no vector score reached 0.65. The lessons use domain words ("debit", "SLF4J") that differ from the plain-language queries ("moving money", "write log messages"). Next step: add a one-line plain-language summary at the top of each lesson, then re-measure the vector scores.
 
+### Near-miss cases, Run 036, 2026-12-04
+
+Q9 and Q10 were added to `docs/lessons-ground-truth.md` and committed in `5c28a6e` **before** they were run. Each pairs the correct lesson with a closely related decoy from the same corpus. Pass rule: the expected document is in the top 3 and ranks above the decoy (a decoy that is not returned also passes). Corpus: `.memory/reference/lesson-*.md` plus the confidential fixture, so Q7–Q8 test a real confidential document. Source: `docs/transcripts/run-036-ground-truth.md`. Q1–Q8 reproduced the Run 032 results exactly.
+
+| Query | Expected vs decoy | Result | Returned (source#chunk, method, score) |
+|---|---|---|---|
+| Q9: print mode refuses a tool already in the frontmatter | `lesson-claude-print-mode-grants.md` vs `lesson-agent-frontmatter-and-tool-ids.md` | **PASS** | 1. `lesson-claude-print-mode-grants.md#chunk0`, keyword · 2. `…#chunk1`, keyword · 3. `lesson-knowledge-readonly-mount.md#chunk1`, keyword. Decoy not returned. |
+| Q10: memory decision past its review-by date | `lesson-stale-memory-review-dates.md` vs `lesson-knowledge-readonly-mount.md` | **PASS** | 1. `lesson-stale-memory-review-dates.md#chunk1`, vector, 0.732. Decoy not returned. |
+
+**10/10 passed.** What this does and does not show:
+- **Q10** is the stronger result: the correct lesson was the only vector match above 0.65 (0.732), so the server separated two memory-protection lessons by meaning.
+- **Q9** passed through the keyword fallback, as Q1–Q2 did: no chunk reached 0.65 by vector, and the keyword ranking put the correct lesson first. The decoy was not returned at all, so the run shows the correct lesson winning but gives no score for the decoy. This is the same vocabulary gap noted above ("print mode", "command line" vs. the lesson's `claude -p` / `--allowedTools` wording).
+- Neither case ranked the decoy above the expected lesson. A harder test would lower `top_k` pressure or log the decoy's score; the answer key stays unchanged.
+
 ---
 
 ## Measured: `proj-csv` ground truth, Run 033, 2026-11-19
