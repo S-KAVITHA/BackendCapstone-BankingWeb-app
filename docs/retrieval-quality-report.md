@@ -35,6 +35,21 @@ Q9 and Q10 were added to `docs/lessons-ground-truth.md` and committed in `5c28a6
 - **Q9** passed through the keyword fallback, as Q1–Q2 did: no chunk reached 0.65 by vector, and the keyword ranking put the correct lesson first. The decoy was not returned at all, so the run shows the correct lesson winning but gives no score for the decoy. This is the same vocabulary gap noted above ("print mode", "command line" vs. the lesson's `claude -p` / `--allowedTools` wording).
 - Neither case ranked the decoy above the expected lesson. A harder test would lower `top_k` pressure or log the decoy's score; the answer key stays unchanged.
 
+### All four scenario types, Run 037, 2026-12-05
+
+The review found that the proj-lessons set had no literal-keyword query. Q11 was added to `docs/lessons-ground-truth.md` (which now gives each query's type and filters in its own row) and committed in `9f73f71` before this run. Same corpus, script and server settings as Run 036. Source: `docs/transcripts/run-037-ground-truth.md`.
+
+| Scenario type | Queries | Result |
+|---|---|---|
+| Direct match | Q1–Q6 | 6/6 PASS (Q3–Q6 by vector 0.669–0.857; Q1–Q2 by keyword fallback) |
+| Near-miss | Q9, Q10 | 2/2 PASS (correct lesson first, decoy not returned) |
+| Literal keyword | Q11 | PASS: 1. `lesson-claude-print-mode-grants.md#chunk0`, keyword · 2. `lesson-transfer-validate-target-first.md#chunk1`, keyword · 3. `lesson-agent-frontmatter-and-tool-ids.md#chunk0`, keyword |
+| Classification boundary | Q7, Q8 | 2/2 PASS (confidential lesson absent at `internal`; `confidential` ceiling rejected by the server) |
+
+**11/11 passed.** Q1–Q10 were identical to Run 036. Q11 shows the keyword fallback doing its job: an exact error string has no useful meaning for the embedding model, but the FTS5 index matched it to the only lesson that contains it and ranked that lesson first.
+
+**Real capability gap vs. unrealistic expectation.** Q1, Q2 and Q9 are a real capability gap: the right lesson exists, but only keyword search found it, because the lessons use technical terms ("debit", "SLF4J", "`claude -p` / `--allowedTools`") and the questions use plain ones ("moving money", "log messages", "print mode"). The fix belongs in the corpus (a one-line plain-language summary at the top of each lesson), not in the answer key. By contrast, expecting a score for the decoy in Q9–Q10 was unrealistic: the server returns only vector results at or above 0.65 (or keyword hits), so a weaker decoy cannot appear. That is a limit of the test design, not a server failure.
+
 ---
 
 ## Measured: `proj-csv` ground truth, Run 033, 2026-11-19
