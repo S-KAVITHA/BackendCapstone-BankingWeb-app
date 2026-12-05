@@ -44,6 +44,10 @@ CASES: list[dict[str, Any]] = [
      "query": "A memory decision is past its review-by date. Should the agent still apply it?",
      "ceiling": "internal", "expected": "lesson-stale-memory-review-dates.md",
      "decoy": "lesson-knowledge-readonly-mount.md"},
+    # Literal-keyword case: exact error text that appears only in one lesson.
+    {"id": "Q11", "kind": "literal",
+     "query": "What does this error mean: Input must be provided either through stdin or as a prompt argument",
+     "ceiling": "internal", "expected": "lesson-claude-print-mode-grants.md"},
 ]
 
 
@@ -88,6 +92,8 @@ def judge(case: dict[str, Any], hits: list[dict[str, Any]]) -> bool:
             return False
         first_expected = docs.index(case["expected"])
         return case["decoy"] not in docs or first_expected < docs.index(case["decoy"])
+    if case["kind"] == "literal":
+        return case["expected"] in docs
     for h in hits:
         if h["source_document"] == case["expected"]:
             return h["retrieval_method"] == "keyword" or (h.get("similarity_score") or 0) >= THRESHOLD
