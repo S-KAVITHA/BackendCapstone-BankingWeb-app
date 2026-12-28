@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Before we change how withdrawals are validated, find what we have recorded about rejecting invalid transfer amounts and summarize the relevant lessons in two or three sentences for the plan.' '--path' 'project_manager' 'planner' --out .eval-artifacts/runs/holdout-h2/H2-01.json

@@ -1,0 +1,3 @@
+EXIT=0
+
+Note: before this, I tried the command with `; echo "EXIT=$?"` added on the end. That attempt was blocked and never ran. The unmodified command then ran once.

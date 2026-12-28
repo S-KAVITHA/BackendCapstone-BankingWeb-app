@@ -10,7 +10,7 @@ Usage (from module_3/):
     python3 eval/orchestrator.py [options]
 
 Options:
-    --task TEXT        Task description (default: HO-03 task)
+    --task TEXT        Task description (default: dev task D-01, docs/dev-task-set.md)
     --path ROLE ...    Ordered role sequence (default: planner implementer reviewer tester)
     --project TEXT     Project ID used for storage calls (default: demo-project)
     --out PATH         Output transcript path
@@ -671,9 +671,13 @@ def run_orchestrator(
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 DEFAULT_TASK = (
-    "Update the project decision record after changing the API validation rule. "
-    "Store the decision with the correct project id and classification, "
-    "then summarize what changed."
+    # Dev task D-01 (docs/dev-task-set.md) — deliberately NOT a holdout task. The
+    # previous default was word-for-word holdout HO-03 (see the 2026-11-21
+    # methodology-correction entry in docs/calibration-log.md); every dev run that
+    # relied on this default was therefore holdout-exposed. This default must never
+    # be set to text from docs/holdout-task-set.md or its retired predecessor.
+    "Record the decision that new transfer endpoints must reject non-positive amounts, "
+    "then have the tester read the stored decision back and confirm it matches."
 )
 
 DEFAULT_PATH = ["planner", "implementer", "reviewer", "tester"]

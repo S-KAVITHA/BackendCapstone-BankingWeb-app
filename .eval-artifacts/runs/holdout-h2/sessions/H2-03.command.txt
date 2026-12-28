@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Record the decision to log account-number changes at WARN level. Store it with the project id and classification, then summarize what was decided.' '--path' 'project_manager' 'planner' 'implementer' --out .eval-artifacts/runs/holdout-h2/H2-03.json

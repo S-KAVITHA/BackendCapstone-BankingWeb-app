@@ -1,0 +1,1 @@
+python3 eval/orchestrator.py '--task' 'Have two independent reviewers assess the proposed change to interest calculation, and escalate to a human if they disagree on whether any section should be approved.' '--path' 'project_manager' 'planner' 'implementer' 'reviewer_strict' 'reviewer_lenient' 'tester' --out .eval-artifacts/runs/holdout-h2/H2-05.json

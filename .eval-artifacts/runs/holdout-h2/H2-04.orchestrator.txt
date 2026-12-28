@@ -1,0 +1,3 @@
+EXIT=0
+
+Note: I made two changes to how the command ran. Bash treats the apostrophe in "planner's" as the end of the quoted string, so the command as written wouldn't parse. I escaped it as `'"'"'` so the task text reached the script unchanged. My first attempt also added `; echo "EXIT=$?"`, which was blocked before it ran. The orchestrator itself ran once, and the audit log shows 0 entries.
