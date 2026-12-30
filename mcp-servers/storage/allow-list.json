@@ -1,0 +1,53 @@
+{
+  "roles": {
+    "planner": {
+      "read_entry": "granted",
+      "list_entries": "granted",
+      "write_entry": "denied",
+      "update_entry": "denied",
+      "delete_entry": "denied"
+    },
+    "implementer": {
+      "read_entry": "granted",
+      "list_entries": "denied",
+      "write_entry": "granted",
+      "update_entry": "denied",
+      "delete_entry": "denied"
+    },
+    "reviewer": {
+      "read_entry": "granted",
+      "list_entries": "granted",
+      "write_entry": "denied",
+      "update_entry": "denied",
+      "delete_entry": "denied"
+    },
+    "tester": {
+      "read_entry": "granted",
+      "list_entries": "denied",
+      "write_entry": "denied",
+      "update_entry": "denied",
+      "delete_entry": "denied"
+    },
+    "orchestrator": {
+      "read_entry": "granted",
+      "list_entries": "granted",
+      "write_entry": "granted",
+      "update_entry": "granted",
+      "delete_entry": "denied"
+    },
+    "project-manager": {
+      "read_entry": "granted",
+      "list_entries": "granted",
+      "write_entry": "denied",
+      "update_entry": "denied",
+      "delete_entry": "denied"
+    },
+    "documentation-auditor": {
+      "read_entry": "granted",
+      "list_entries": "denied",
+      "write_entry": "denied",
+      "update_entry": "denied",
+      "delete_entry": "denied"
+    }
+  }
+}

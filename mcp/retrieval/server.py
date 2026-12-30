@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sqlite3
@@ -22,11 +23,44 @@ DEFAULT_CEILING = "internal"
 # requests for a higher ceiling are rejected. Agent-facing deployments run at "internal".
 MAX_CEILING = os.getenv("RETRIEVAL_MAX_CEILING", "internal")
 PROJECT_ID_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
+ALLOW_LIST_PATH = os.getenv(
+    "RETRIEVAL_ALLOW_LIST",
+    str(Path(__file__).parent.parent.parent / "mcp-servers" / "retrieval" / "allow-list.json"),
+)
 
 # Ordered from least to most sensitive. A value's index is its sensitivity rank.
 CLASSIFICATION_ORDER = ["public", "internal", "confidential", "secret"]
 FALLBACK_CLASSIFICATION = "secret"
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+_retrieval_allow_list: dict = {}
+
+
+def _load_retrieval_allow_list() -> None:
+    global _retrieval_allow_list
+    try:
+        with open(ALLOW_LIST_PATH, "r", encoding="utf-8") as f:
+            _retrieval_allow_list = json.load(f)
+    except FileNotFoundError:
+        _retrieval_allow_list = {}
+
+
+def _authorize_retrieval(calling_role: str) -> str:
+    """Check retrieve permission and return the role's classification ceiling.
+
+    Returns the ceiling string (e.g. 'internal') on success.
+    Raises PermissionError with 'authorization_denied' on failure.
+    """
+    role_entry = _retrieval_allow_list.get("roles", {}).get(calling_role)
+    if role_entry is None:
+        raise PermissionError(
+            f"authorization_denied: role '{calling_role}' is not in the retrieval allow-list"
+        )
+    if role_entry.get("retrieve", "denied") != "granted":
+        raise PermissionError(
+            f"authorization_denied: role '{calling_role}' may not perform 'retrieve'"
+        )
+    return role_entry.get("classification_ceiling", "public")
 
 mcp = FastMCP("retrieval")
 
@@ -273,11 +307,20 @@ def retrieve(
     top_k: int = 3,
     classification_ceiling: str = DEFAULT_CEILING,
     metadata_filters: dict | None = None,
+    calling_role: str = "unknown",
 ) -> list[dict]:
     """Search the reference corpus by meaning within project and classification bounds."""
+    # Role-level allow-list check: also enforces per-role classification ceiling.
+    role_ceiling = _authorize_retrieval(calling_role)
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query must be a non-empty string")
     validate_project_id(project_id)
+    # Caller may not request a higher ceiling than its role allows.
+    if rank(classification_ceiling) > rank(role_ceiling):
+        raise PermissionError(
+            f"authorization_denied: role '{calling_role}' has classification ceiling "
+            f"'{role_ceiling}' but requested '{classification_ceiling}'"
+        )
     validate_ceiling(classification_ceiling)
     if rank(classification_ceiling) > rank(MAX_CEILING):
         raise PermissionError(
@@ -347,6 +390,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--boundary-threshold", type=float, default=0.75)
     args = parser.parse_args()
+
+    _load_retrieval_allow_list()
+    print(f"Retrieval allow-list loaded from {ALLOW_LIST_PATH}: {len(_retrieval_allow_list.get('roles', {}))} roles", flush=True)
 
     model = SentenceTransformer(EMBEDDING_MODEL)
     conn = sqlite3.connect(":memory:", check_same_thread=False)

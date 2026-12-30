@@ -1,6 +1,22 @@
 ---
 name: post-standup
 description: Posts a formatted daily standup update to a Slack channel using the Slack MCP server. Use when the user wants to share what they worked on yesterday, what they're working on today, and any blockers.
+activation_scope:
+  allowed_roles:
+    - orchestrator
+    - project-manager
+  denied_roles:
+    - documentation-auditor
+    - planner
+    - implementer
+    - reviewer
+    - tester
+  denial_reason: >
+    Standup posting is a workflow-state operation that requires Slack MCP
+    access and knowledge of cross-role progress. Roles that perform focused
+    read-only or single-operation jobs (documentation-auditor, planner,
+    implementer, reviewer, tester) are denied to prevent unauthorized
+    external communications and to enforce least-privilege scope.
 ---
 
 ## Steps

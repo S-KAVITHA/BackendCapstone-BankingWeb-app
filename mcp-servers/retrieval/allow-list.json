@@ -1,0 +1,32 @@
+{
+  "roles": {
+    "planner": {
+      "retrieve": "granted",
+      "classification_ceiling": "internal"
+    },
+    "implementer": {
+      "retrieve": "denied",
+      "classification_ceiling": "public"
+    },
+    "reviewer": {
+      "retrieve": "granted",
+      "classification_ceiling": "internal"
+    },
+    "tester": {
+      "retrieve": "denied",
+      "classification_ceiling": "public"
+    },
+    "orchestrator": {
+      "retrieve": "granted",
+      "classification_ceiling": "internal"
+    },
+    "project-manager": {
+      "retrieve": "denied",
+      "classification_ceiling": "public"
+    },
+    "documentation-auditor": {
+      "retrieve": "granted",
+      "classification_ceiling": "internal"
+    }
+  }
+}

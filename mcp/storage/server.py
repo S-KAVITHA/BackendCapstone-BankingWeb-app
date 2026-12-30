@@ -16,6 +16,34 @@ from starlette.middleware.cors import CORSMiddleware
 
 DB_PATH = os.getenv("STORAGE_DB_PATH", "/memory/storage.db")
 AUDIT_PATH = os.getenv("STORAGE_AUDIT_PATH", "/memory/storage-audit.log")
+ALLOW_LIST_PATH = os.getenv(
+    "STORAGE_ALLOW_LIST",
+    str(Path(__file__).parent.parent.parent / "mcp-servers" / "storage" / "allow-list.json"),
+)
+
+_allow_list: dict = {}
+
+
+def _load_allow_list() -> None:
+    global _allow_list
+    try:
+        with open(ALLOW_LIST_PATH, "r", encoding="utf-8") as f:
+            _allow_list = json.load(f)
+    except FileNotFoundError:
+        _allow_list = {}
+
+
+def _authorize(calling_role: str, operation: str) -> None:
+    """Raise PermissionError if calling_role may not perform operation."""
+    role_entry = _allow_list.get("roles", {}).get(calling_role)
+    if role_entry is None:
+        raise PermissionError(
+            f"authorization_denied: role '{calling_role}' is not in the storage allow-list"
+        )
+    if role_entry.get(operation, "denied") != "granted":
+        raise PermissionError(
+            f"authorization_denied: role '{calling_role}' may not perform '{operation}'"
+        )
 
 ALLOWED_CLASSIFICATIONS = {"public", "internal", "confidential", "secret"}
 WRITE_CLASSIFICATIONS = {"public", "internal"}
@@ -119,6 +147,7 @@ def write_entry(
     calling_role: str = "unknown",
 ) -> dict:
     """Write a new entry to the store. Requires a valid classification tag."""
+    _authorize(calling_role, "write_entry")
     validate_project_id(project_id)
     validate_nonempty(entry_type, "entry_type")
     validate_nonempty(title, "title")
@@ -143,8 +172,9 @@ def write_entry(
 
 
 @mcp.tool
-def read_entry(project_id: str, entry_id: str) -> dict:
+def read_entry(project_id: str, entry_id: str, calling_role: str = "unknown") -> dict:
     """Read a single entry by ID, scoped to its project."""
+    _authorize(calling_role, "read_entry")
     validate_project_id(project_id)
     validate_nonempty(entry_id, "entry_id")
 
@@ -160,8 +190,9 @@ def read_entry(project_id: str, entry_id: str) -> dict:
 
 
 @mcp.tool
-def list_entries(project_id: str, entry_type: str | None = None) -> list[dict]:
+def list_entries(project_id: str, entry_type: str | None = None, calling_role: str = "unknown") -> list[dict]:
     """List entries for a project. Metadata only; never returns full content."""
+    _authorize(calling_role, "list_entries")
     validate_project_id(project_id)
 
     conn = get_db()
@@ -195,6 +226,7 @@ def update_entry(
     calling_role: str = "unknown",
 ) -> dict:
     """Update the content of an existing entry. Classification is preserved."""
+    _authorize(calling_role, "update_entry")
     validate_project_id(project_id)
     validate_nonempty(entry_id, "entry_id")
     validate_nonempty(content, "content")
@@ -226,6 +258,7 @@ def delete_entry(
     calling_role: str = "unknown",
 ) -> dict:
     """Soft-delete an entry. Marks deleted; does not remove backend evidence."""
+    _authorize(calling_role, "delete_entry")
     validate_project_id(project_id)
     validate_nonempty(entry_id, "entry_id")
 
@@ -253,6 +286,9 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args()
+
+    _load_allow_list()
+    print(f"Allow-list loaded from {ALLOW_LIST_PATH}: {len(_allow_list.get('roles', {}))} roles", flush=True)
 
     import uvicorn
     app = mcp.http_app(

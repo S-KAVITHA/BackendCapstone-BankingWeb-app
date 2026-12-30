@@ -4,6 +4,22 @@ description: >
   Produces a complete, self-contained handoff document for ending a session
   and briefing a fresh one. Use when a session is ending and its work needs
   to continue in a new session with no access to prior context.
+activation_scope:
+  allowed_roles:
+    - orchestrator
+    - planner
+    - implementer
+    - reviewer
+    - tester
+    - project-manager
+  denied_roles:
+    - documentation-auditor
+  denial_reason: >
+    documentation-auditor is a leaf role in the pipeline — it produces an
+    audit report and exits. It has no downstream work to hand off and no
+    session state that needs bridging to another session. Granting this skill
+    would allow the role to write documents referencing workflow state it is
+    not authorized to access.
 ---
 
 # Skill: Write Handoff Document
