@@ -52,7 +52,7 @@ def run_holdout(holdout_dir):
         dims_passed += sum(r["passed"] for r in dims)
         dims_total += len(dims)
         aggregate = next(r for r in rub if r["check"] == "rubric:aggregate")
-        if aggregate["passed"]:
+        if aggregate["passed"] and all(r["passed"] for r in dims):
             fully_passing += 1
 
     print("\n=== SUMMARY")

@@ -63,7 +63,12 @@ Deterministic checks failing on at least one task:
  - read_matches_write: failed on 1 task(s)
  - reviewer_conflict: failed on 1 task(s)
 Rubric suite: 37 / 64 aggregate, 7 / 16 dimension checks passing threshold
-Tasks passing both layers fully: 1 / 6
+Tasks passing both layers fully: 0 / 6
 ```
+
+Note: Originally recorded as 1/6. Corrected by the run_holdout.py fix (commit after 2026-12-30):
+the script previously counted a task as fully passing when only the rubric aggregate passed;
+H2-01 reaches aggregate 12 (PASS) but fails correctness at 2/4 (needs 3), so it does not
+pass both layers. The corrected check requires all dimension thresholds AND the aggregate.
 
 - Finished (UTC): 2026-12-28T01:18:20Z

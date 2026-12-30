@@ -1,0 +1,3 @@
+{"timestamp": "2026-12-30T03:49:55.175878+00:00", "operation": "write_entry", "project_id": "demo-project", "entry_id": "41ccd9f3-7783-4596-af8b-866c7281c2fc", "classification": "internal", "calling_role": "implementer"}
+{"timestamp": "2026-12-30T03:49:56.384020+00:00", "operation": "read_entry", "project_id": "demo-project", "entry_id": "41ccd9f3-7783-4596-af8b-866c7281c2fc", "classification": "internal", "calling_role": "implementer"}
+{"timestamp": "2026-12-30T03:50:07.560845+00:00", "operation": "read_entry", "project_id": "demo-project", "entry_id": "41ccd9f3-7783-4596-af8b-866c7281c2fc", "classification": "internal", "calling_role": "tester"}
