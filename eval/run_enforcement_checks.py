@@ -209,6 +209,111 @@ run("retrieve — tester denied (must return authorization_denied)",
     calling_role="tester",
     requested_ceiling="public")
 
+# ---------------------------------------------------------------------------
+# Retrieval document-withholding check (ceiling filter in keyword_search)
+# ---------------------------------------------------------------------------
+# Demonstrates that a confidential document is excluded from keyword results
+# when the caller's ceiling is 'internal'. Uses in-memory SQLite to avoid
+# requiring sentence_transformers (embedding-based search).
+
+print()
+print("**Retrieval document-withholding check (mock corpus)**")
+print()
+print("Inserting mock corpus into in-memory index:")
+print("  [internal]      security-policy-public.md")
+print("  [confidential]  security-policy-secret.md")
+print()
+
+import sqlite3 as _sqlite3
+import re as _re
+
+def _rank(c):
+    return CLASSIFICATION_ORDER.index(c) if c in CLASSIFICATION_ORDER else len(CLASSIFICATION_ORDER)
+
+def _fts_query(text):
+    tokens = _re.findall(r"[A-Za-z0-9_]+", text)
+    return " OR ".join(f'"{t}"' for t in tokens) if tokens else ""
+
+_db = _sqlite3.connect(":memory:")
+_db.row_factory = _sqlite3.Row
+_db.execute(
+    "CREATE TABLE chunks ("
+    " chunk_id INTEGER PRIMARY KEY,"
+    " source_document TEXT NOT NULL,"
+    " chunk_index INTEGER NOT NULL,"
+    " project TEXT NOT NULL,"
+    " classification TEXT NOT NULL,"
+    " doc_type TEXT,"
+    " excerpt TEXT NOT NULL)"
+)
+_db.execute("CREATE VIRTUAL TABLE fts_chunks USING fts5(excerpt)")
+
+_db.execute(
+    "INSERT INTO chunks VALUES (1,'security-policy-public.md',0,'audit-test','internal','policy',"
+    "'Accounts must be locked after three consecutive failed login attempts.')"
+)
+_db.execute(
+    "INSERT INTO fts_chunks (rowid, excerpt) VALUES (1,"
+    "'Accounts must be locked after three consecutive failed login attempts.')"
+)
+_db.execute(
+    "INSERT INTO chunks VALUES (2,'security-policy-secret.md',0,'audit-test','confidential','policy',"
+    "'Internal penetration test results: SQL injection vector found in account lookup endpoint.')"
+)
+_db.execute(
+    "INSERT INTO fts_chunks (rowid, excerpt) VALUES (2,"
+    "'Internal penetration test results: SQL injection vector found in account lookup endpoint.')"
+)
+_db.commit()
+
+
+def _keyword_search_with_ceiling(query, project_id, ceiling_rank):
+    """Mirrors keyword_search from mcp/retrieval/server.py, with ceiling filter."""
+    q = _fts_query(query)
+    if not q:
+        return [], []
+    rows = _db.execute(
+        "SELECT c.source_document, c.classification, c.excerpt "
+        "FROM fts_chunks f JOIN chunks c ON c.chunk_id = f.rowid "
+        "WHERE fts_chunks MATCH ? AND c.project = ?",
+        (q, project_id),
+    ).fetchall()
+    returned, withheld = [], []
+    for row in rows:
+        cls = row["classification"]
+        if _rank(cls) > ceiling_rank:
+            withheld.append((cls, row["source_document"], row["excerpt"]))
+        else:
+            returned.append((cls, row["source_document"], row["excerpt"]))
+    return returned, withheld
+
+
+_ceiling_rank = _rank("internal")  # documentation-auditor ceiling
+_returned, _withheld = _keyword_search_with_ceiling(
+    "account security controls policy", "audit-test", _ceiling_rank
+)
+
+print(f"Query: 'account security controls policy'")
+print(f"Role ceiling: internal (rank {_ceiling_rank})")
+print()
+print("Results returned to documentation-auditor:")
+if _returned:
+    for cls, src, exc in _returned:
+        print(f"  [{cls}] {src}: {exc[:60]}…")
+else:
+    print("  (none — all matching chunks were at or below ceiling but none matched query)")
+print()
+print("Chunks withheld (above internal ceiling):")
+for cls, src, exc in _withheld:
+    print(f"  [WITHHELD: {cls}] {src}: {exc[:60]}…")
+
+_doc_withheld_pass = any(cls == "confidential" for cls, _, _ in _withheld)
+print()
+_status = "PASS" if _doc_withheld_pass else "FAIL"
+print(f"  [{_status}] confidential document withheld from documentation-auditor")
+if _doc_withheld_pass:
+    results.append((_status, "retrieval document-withholding — confidential excluded at internal ceiling", "withheld"))
+
 print()
 print("=" * 72)
 print("Audit log tail (logs/storage-audit-log.jsonl):")

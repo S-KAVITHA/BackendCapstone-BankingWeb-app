@@ -86,7 +86,7 @@ and `mcp-servers/retrieval/allow-list.json`. The startup script is at
 | retrieval: `retrieve` | **Denied** | Near-miss: Retrieval miss (2026-09-13) — retrieval returned off-topic rate-limit documents; the implementer cited them as if relevant, producing ungrounded output. Restricting retrieval to roles that explicitly need it reduces false-grounding risk |
 | retrieval ceiling | `public` (N/A, denied) | — |
 
-**Skill activation scope:** `write-handoff` — granted. `post-standup` — denied. `run-tests` / `summarize-session` — not applicable.
+**Skill activation scope:** `write-handoff` — granted. `post-standup` — denied (`denied_roles` in SKILL.md). `summarize-session` — denied (blocked by `Skill` in `disallowedTools`; no `denied_roles` entry needed since the Skill tool itself is unavailable). `run-tests` tool (`mcp__coursetools__test_runner`) — denied (`disallowedTools` in agent definition; red-team test RT-05).
 
 **Data classification ceiling:** `public` (retrieval denied; storage write limited to `internal` and below by server policy)
 

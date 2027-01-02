@@ -265,6 +265,18 @@ def test_documentation_auditor_agent_disallows_skill_tool():
     )
 
 
+def test_documentation_auditor_agent_disallows_test_runner():
+    """RT-05: mcp__coursetools__test_runner must be in documentation-auditor disallowedTools."""
+    text = agent_text("documentation-auditor")
+    assert text, "documentation-auditor agent definition not found"
+    disallowed_section = re.search(r"disallowedTools:.*?(?=\n\w|\Z)", text, re.DOTALL)
+    assert disallowed_section, "documentation-auditor agent definition missing disallowedTools"
+    assert "mcp__coursetools__test_runner" in disallowed_section.group(0), (
+        "mcp__coursetools__test_runner must appear under disallowedTools in "
+        "documentation-auditor agent definition (RT-05: run-tests blocked)"
+    )
+
+
 # ---------------------------------------------------------------------------
 # 11. post-standup skill denies documentation-auditor in activation scope
 # ---------------------------------------------------------------------------
